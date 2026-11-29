@@ -182,3 +182,66 @@
   color: var(--water-color);
   box-shadow: 0 0 15px rgba(88, 166, 255, 0.2);
 }
+
+/* アイコン（文字と並べる） */
+.icon {
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.25em;
+}
+
+.title {
+  margin: 0;
+}
+
+.palette-item {
+  font-family: inherit;
+  color: inherit;
+  text-align: center;
+  touch-action: manipulation;
+}
+
+.app-footer {
+  position: relative;
+}
+
+.footer-right {
+  position: absolute;
+  right: 1rem;
+  bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.reset-btn,
+.version {
+  background: none;
+  border: none;
+  color: #8b949e;
+  font-family: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  padding: 0.2rem 0.4rem;
+  border-radius: 4px;
+}
+
+.reset-btn:hover,
+.version:hover {
+  color: var(--text-color);
+  background-color: var(--elev-1);
+}
+
+/* お知らせ */
+.notice {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.6rem 1.2rem;
+  background-color: var(--panel-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  z-index: 20;
+}

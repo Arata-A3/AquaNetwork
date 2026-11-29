@@ -1,16 +1,27 @@
-# React + Vite
+# Aqua Network
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+マス目の地図に水源・水路・都市を置き、標高に沿って水を流して人口（資金）を増やしていくブラウザゲーム。人口が貯まると時代が進み、ポンプなどの新しい施設が使えるようになる。
 
-Currently, two official plugins are available:
+- 水は高いマスから低いマスへ流れ、少しずつ蒸発する。ポンプは標高に関係なく水を送れる。
+- 高台にある都市ほど、人口の増え方が大きい。
+- 黒いマスは、隣が開拓済みなら人口 30 で開拓できる（ときどき岩山になる）。
+- 進み具合はブラウザに自動で保存される（10 秒ごと・閉じるとき）。画面右下の「最初から」で消せる。
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 動かし方
 
-## React Compiler
+```sh
+npm install
+npm run dev
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## ファイル
 
-## Expanding the ESLint configuration
+- `src/game.js`: ゲームの状態と計算（水の流れ、施設の設置、時代）
+- `src/save.js`: セーブ（localStorage の `aquanetwork_save`）
+- `src/App.jsx`, `src/components/GridMap.jsx`: 画面
+- `public/version.json`: バージョンと変更の記録（画面右下の版を押すと一覧が開く）
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## 変更の記録
+
+- v0.2 (2026-11-29): 人口増加率の表示を直した。自動セーブと「最初から」ボタン、バージョンの表示を付けた。
+- v0.1 (2026-11-10): 最初の版。

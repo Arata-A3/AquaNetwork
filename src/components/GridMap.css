@@ -61,9 +61,11 @@
 }
 
 .fog-icon {
-  font-size: 1.2rem;
+  width: 20px;
+  height: 20px;
+  color: #c9d1d9;
   opacity: 0.3;
-  transform: rotateZ(45deg) rotateX(-60deg);
+  transform: translateZ(12px) rotateZ(45deg) rotateX(-60deg); /* 浮かせてから起こす（下半分がマスに隠れないように） */
   pointer-events: none;
 }
 
@@ -86,7 +88,7 @@
   z-index: 2;
   width: 60%;
   height: 60%;
-  transform: rotateZ(45deg) rotateX(-60deg) translateZ(10px);
+  transform: translateZ(14px) rotateZ(45deg) rotateX(-60deg);
   box-shadow: 0 4px 8px rgba(0,0,0,0.5);
   pointer-events: none;
 }
@@ -132,7 +134,7 @@
 }
 
 @keyframes pulse {
-  0% { transform: rotateZ(45deg) rotateX(-60deg) translateZ(10px) scale(0.9); box-shadow: 0 0 0 0 rgba(46, 160, 67, 0.7); }
-  70% { transform: rotateZ(45deg) rotateX(-60deg) translateZ(10px) scale(1.1); box-shadow: 0 0 0 10px rgba(46, 160, 67, 0); }
-  100% { transform: rotateZ(45deg) rotateX(-60deg) translateZ(10px) scale(0.9); box-shadow: 0 0 0 0 rgba(46, 160, 67, 0); }
+  0% { transform: translateZ(14px) rotateZ(45deg) rotateX(-60deg) scale(0.9); box-shadow: 0 0 0 0 rgba(46, 160, 67, 0.7); }
+  70% { transform: translateZ(14px) rotateZ(45deg) rotateX(-60deg) scale(1.1); box-shadow: 0 0 0 10px rgba(46, 160, 67, 0); }
+  100% { transform: translateZ(14px) rotateZ(45deg) rotateX(-60deg) scale(0.9); box-shadow: 0 0 0 0 rgba(46, 160, 67, 0); }
 }
