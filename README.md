@@ -1,5 +1,7 @@
 # Aqua Network
 
+https://arata-a3.github.io/AquaNetwork/ で遊べる（スマホはホーム画面に追加すると、アプリのように開けてオフラインでも遊べる）。
+
 マス目の地図に水源・水路・都市を置き、標高に沿って水を流して人口（資金）を増やしていくブラウザゲーム。人口が貯まると時代が進み、ポンプなどの新しい施設が使えるようになる。
 
 - 水は高いマスから低いマスへ流れ、少しずつ蒸発する。ポンプは標高に関係なく水を送れる。
@@ -27,10 +29,13 @@ npm test      # ゲームの計算とセーブのテスト
 - `src/save.js`: セーブ（localStorage の `aquanetwork_save`）
 - `src/App.jsx`, `src/components/GridMap.jsx`: 画面
 - `public/icon.svg`, `public/apple-touch-icon.png`: アイコン
+- `public/manifest.webmanifest`, `build/sw.template.js`: ホーム画面に追加・オフライン用。`sw.js` はビルドのときに、できたファイルの一覧を書き込んで作る
+- `.github/workflows/pages.yml`: main にプッシュすると、テスト・ビルドして GitHub Pages に公開する
 - `public/version.json`: バージョンと変更の記録（画面右下の版を押すと一覧が開く）
 
 ## 変更の記録
 
+- v0.6 (2026-11-29): GitHub Pages で公開した。ホーム画面に追加・オフラインに対応した。
 - v0.5 (2026-11-29): 第二紀・第四紀の施設と、大都市への成長を追加した。
 - v0.4 (2026-11-29): スマホに対応した。地図をドラッグで動かし、拡大・縮小できるようにした。
 - v0.3 (2026-11-29): ゲームのアイコンを付けた。

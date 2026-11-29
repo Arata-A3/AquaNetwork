@@ -1,6 +1,15 @@
 {
-  "version": "0.5",
+  "version": "0.6",
   "history": [
+    {
+      "version": "0.6",
+      "date": "2026-11-29",
+      "changes": [
+        "ホーム画面に追加して、アプリのように開けるようにした",
+        "一度開けば、通信できないときも遊べるようにした",
+        "GitHub Pages で公開した（https://arata-a3.github.io/AquaNetwork/）"
+      ]
+    },
     {
       "version": "0.5",
       "date": "2026-11-29",
