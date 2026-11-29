@@ -126,6 +126,7 @@ function App() {
           </div>
         </div>
         <div className="footer-right">
+          <span className="info-short">黒いマスの開拓: -{DISCOVER_COST}</span>
           <button type="button" className="reset-btn" onClick={resetGame}>
             <Icon name="restart" /> 最初から
           </button>
