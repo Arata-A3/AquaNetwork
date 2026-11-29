@@ -7,6 +7,65 @@
   align-items: center;
   width: 100%;
   height: 100%;
+  position: relative;
+  overflow: hidden;
+  touch-action: none; /* 指でのスクロール・拡大はゲーム側で扱う */
+  cursor: grab;
+}
+
+.map-wrapper:active {
+  cursor: grabbing;
+}
+
+/* ドラッグ・拡大縮小で動かす層 */
+.map-pan {
+  transform-style: preserve-3d;
+  transform-origin: center;
+}
+
+/* 透明な層が傾いたマスの手前に来て、タップを横取りしないようにする（反応するのはマスだけ） */
+.map-pan,
+.grid-container,
+.grid-row {
+  pointer-events: none;
+}
+
+.grid-cell {
+  pointer-events: auto;
+}
+
+/* 拡大・縮小・中央に戻す */
+.map-controls {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  z-index: 5;
+}
+
+.map-controls button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background-color: var(--panel-bg);
+  color: var(--text-color);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.map-controls button:hover {
+  background-color: var(--elev-2);
+}
+
+.map-controls .icon {
+  width: 20px;
+  height: 20px;
+  vertical-align: 0;
 }
 
 .grid-container {
@@ -137,4 +196,11 @@
   0% { transform: translateZ(14px) rotateZ(45deg) rotateX(-60deg) scale(0.9); box-shadow: 0 0 0 0 rgba(46, 160, 67, 0.7); }
   70% { transform: translateZ(14px) rotateZ(45deg) rotateX(-60deg) scale(1.1); box-shadow: 0 0 0 10px rgba(46, 160, 67, 0); }
   100% { transform: translateZ(14px) rotateZ(45deg) rotateX(-60deg) scale(0.9); box-shadow: 0 0 0 0 rgba(46, 160, 67, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fac-source {
+    animation: none;
+    transform: translateZ(14px) rotateZ(45deg) rotateX(-60deg);
+  }
 }
