@@ -192,6 +192,39 @@
   /* 岩山は撤去不可の障害物 */
 }
 
+.fac-aqueduct {
+  background-color: #8b949e;
+  border: 2px solid #c9d1d9;
+  border-radius: 2px;
+  transform: translateZ(calc(5px + var(--deck, 0px)));
+  width: 90%;
+  height: 90%;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.4), 0 6px 0 rgba(0, 0, 0, 0.5);
+}
+
+.fac-reservoir {
+  background-color: rgba(88, 166, 255, 0.25);
+  border: 4px solid #8b949e;
+  border-radius: 6px;
+  transform: translateZ(5px);
+  width: 90%;
+  height: 90%;
+}
+
+.fac-rain {
+  border-radius: 50% 50% 40% 40%;
+  background-color: #8b949e;
+  border: 2px solid #fff;
+  box-shadow: 0 10px 0 -4px rgba(88, 166, 255, 0.8);
+}
+
+/* 大都市: 大きく、中が橙色 */
+.fac-city.big {
+  width: 80%;
+  height: 80%;
+  background: radial-gradient(#f0883e 0 30%, #ffd33d 31%);
+}
+
 @keyframes pulse {
   0% { transform: translateZ(14px) rotateZ(45deg) rotateX(-60deg) scale(0.9); box-shadow: 0 0 0 0 rgba(46, 160, 67, 0.7); }
   70% { transform: translateZ(14px) rotateZ(45deg) rotateX(-60deg) scale(1.1); box-shadow: 0 0 0 10px rgba(46, 160, 67, 0); }
