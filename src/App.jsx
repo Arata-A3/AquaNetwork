@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import './App.css';
 import { GridMap } from './components/GridMap';
 import { Icon } from './icons.jsx';
-import { DISCOVER_COST, ERAS, TICK_MS, gameReducer, popPerSec, visibleTools } from './game.js';
+import { DISCOVER_COST, ERAS, TICK_MS, TOOLS, gameReducer, popPerSec, visibleTools } from './game.js';
 import { clearSave, loadGame, saveGame } from './save.js';
 
 const AUTOSAVE_MS = 10000;
@@ -64,6 +64,14 @@ function App() {
   const nextEra = ERAS[game.eraIndex + 1];
   const population = Math.floor(game.population);
   const canEvolve = nextEra && population >= nextEra.req;
+  const activeTool = TOOLS.find(t => t.id === game.activeTool);
+
+  const evolve = () => {
+    if (!canEvolve) return;
+    dispatch({ type: 'evolve' });
+    const added = TOOLS.filter(t => t.reqEra === nextEra.id).map(t => t.label);
+    setNotice(`${nextEra.name}。${nextEra.desc}${added.length ? ` 新しく ${added.join('・')} が使えるようになった` : ''}`);
+  };
 
   return (
     <div className="app-container">
@@ -87,7 +95,7 @@ function App() {
             <div className="evolution-container">
               <span className="next-req">次代まで: {nextEra.req.toLocaleString()}</span>
               {canEvolve ? (
-                <button className="evolve-btn ready" onClick={() => dispatch({ type: 'evolve' })}>
+                <button className="evolve-btn ready" onClick={evolve}>
                   時代を進める <Icon name="arrowUp" />
                 </button>
               ) : (
@@ -118,15 +126,16 @@ function App() {
               onClick={() => dispatch({ type: 'selectTool', tool: tool.id })}
             >
               <div className="tool-label">{tool.label}</div>
-              <div className="tool-cost">-{tool.cost}</div>
+              <div className="tool-cost">-{tool.cost.toLocaleString()}</div>
             </button>
           ))}
-          <div className="info-box">
-            未開拓エリア(黒塗りのマス)の開拓コスト: <b>-{DISCOVER_COST}</b>
-          </div>
         </div>
-        <div className="footer-right">
-          <span className="info-short">黒いマスの開拓: -{DISCOVER_COST}</span>
+        <div className="footer-bottom">
+          <span className="tool-desc">
+            {activeTool && <b>{activeTool.label}: </b>}
+            {activeTool?.desc}
+            <span className="discover-cost">黒いマスの開拓: -{DISCOVER_COST}</span>
+          </span>
           <button type="button" className="reset-btn" onClick={resetGame}>
             <Icon name="restart" /> 最初から
           </button>

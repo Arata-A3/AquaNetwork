@@ -1,9 +1,9 @@
 // セーブ（localStorage）。このゲーム専用のキーだけを使う
-import { ERAS, FACILITIES, MAP_SIZE, TOOLS, makeDefaultGame } from './game.js';
+import { ERAS, FACILITIES, GROW_TICKS, MAP_SIZE, MAX_ELEVATION, TOOLS, makeDefaultGame } from './game.js';
 
 export const SAVE_KEY = 'aquanetwork_save';
 const CORRUPTED_KEY = SAVE_KEY + '_corrupted';
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2; // 2: 水道橋の高さ・都市の育ち具合を追加
 let resetting = false;
 
 export function saveGame(game) {
@@ -27,13 +27,19 @@ function sanitizeMap(map) {
     if (!Array.isArray(row) || row.length !== MAP_SIZE) return null;
     out.push(row.map((c, x) => {
       if (!c || typeof c !== 'object') throw new Error('invalid cell');
+      const facility = FACILITIES.includes(c.facility) ? c.facility : null;
+      const elevation = Math.min(MAX_ELEVATION, Math.max(0, Math.round(num(c.elevation, 0))));
       return {
         x,
         y,
-        elevation: Math.min(4, Math.max(0, Math.round(num(c.elevation, 0)))),
-        waterLevel: Math.min(10, Math.max(0, num(c.waterLevel, 0))),
-        facility: FACILITIES.includes(c.facility) ? c.facility : null,
+        elevation,
+        waterLevel: Math.min(facility === 'reservoir' ? 30 : 10, Math.max(0, num(c.waterLevel, 0))),
+        facility,
         discovered: c.discovered === true,
+        // 古いセーブには無い項目は初期値にする
+        deck: facility === 'aqueduct' ? Math.min(MAX_ELEVATION, Math.max(elevation, Math.round(num(c.deck, elevation)))) : 0,
+        growth: Math.min(GROW_TICKS, Math.max(0, Math.floor(num(c.growth, 0)))),
+        big: facility === 'city' && c.big === true,
       };
     }));
   }

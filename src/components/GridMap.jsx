@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.jsx';
+import { capacity } from '../game.js';
 import './GridMap.css';
 
 const MIN_ZOOM = 0.35;
@@ -161,7 +162,7 @@ export function GridMap({ map, onCellClick }) {
           {map.map((row, y) => (
             <div key={y} className="grid-row">
               {row.map((cell, x) => {
-                const waterOpacity = cell.waterLevel > 0 ? Math.min((cell.waterLevel / 10) * 0.8 + 0.2, 0.9) : 0;
+                const waterOpacity = cell.waterLevel > 0 ? Math.min((cell.waterLevel / capacity(cell)) * 0.8 + 0.2, 0.9) : 0;
                 const isDiscovered = cell.discovered;
 
                 return (
@@ -174,7 +175,11 @@ export function GridMap({ map, onCellClick }) {
                       <div className="water-layer" style={{ opacity: waterOpacity }} />
                     )}
                     {isDiscovered && cell.facility && (
-                      <div className={`facility-icon fac-${cell.facility}`} />
+                      <div
+                        className={`facility-icon fac-${cell.facility}${cell.big ? ' big' : ''}`}
+                        // 水道橋は橋の高さまで持ち上げる（1 段 10px）
+                        style={cell.facility === 'aqueduct' ? { '--deck': `${(cell.deck - cell.elevation) * 10}px` } : undefined}
+                      />
                     )}
                     {!isDiscovered && <Icon name="cloud" className="fog-icon" />}
                   </div>

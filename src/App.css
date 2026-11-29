@@ -145,24 +145,38 @@
 
 /* Footer / Palette */
 .app-footer {
-  height: 80px;
   background-color: var(--panel-bg);
   border-top: 1px solid var(--border-color);
-  padding: 0 2rem;
-  display: flex;
-  justify-content: center;
-  align-items: center;
   box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.5);
   z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.5rem 1rem max(0.4rem, env(safe-area-inset-bottom));
 }
 
+/* 施設のボタン: 入りきらないときは横にスクロール */
 .palette {
   display: flex;
-  gap: 1rem;
+  gap: 0.6rem;
+  overflow-x: auto;
+  padding: 4px 2px;
+  scrollbar-width: thin;
+}
+
+/* 入りきるときは中央に寄せる（スクロールするときは左端から見える） */
+.palette-item:first-child {
+  margin-left: auto;
+}
+
+.palette-item:last-child {
+  margin-right: auto;
 }
 
 .palette-item {
-  padding: 0.8rem 1.5rem;
+  flex: 0 0 auto;
+  min-width: 4.5rem;
+  padding: 0.55rem 1rem;
   background-color: var(--elev-1);
   border: 1px solid var(--border-color);
   border-radius: 8px;
@@ -176,14 +190,35 @@
 .palette-item:hover {
   background-color: var(--elev-2);
   border-color: #8b949e;
-  transform: translateY(-3px);
 }
 
 .palette-item.active {
   background-color: rgba(88, 166, 255, 0.15);
   border-color: var(--water-color);
   color: var(--water-color);
-  box-shadow: 0 0 15px rgba(88, 166, 255, 0.2);
+}
+
+/* 選んでいる施設の説明・最初から・版 */
+.footer-bottom {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.75rem;
+  color: #8b949e;
+}
+
+.tool-desc {
+  flex: 1;
+  min-width: 0;
+}
+
+.tool-desc b {
+  color: var(--text-color);
+}
+
+.discover-cost {
+  margin-left: 1rem;
+  white-space: nowrap;
 }
 
 /* アイコン（文字と並べる） */
@@ -202,19 +237,6 @@
   color: inherit;
   text-align: center;
   touch-action: manipulation;
-}
-
-.app-footer {
-  position: relative;
-}
-
-.footer-right {
-  position: absolute;
-  right: 1rem;
-  bottom: 0.5rem;
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
 }
 
 .reset-btn,
@@ -255,14 +277,6 @@ button {
 
 .app-header {
   padding-top: max(0.5rem, env(safe-area-inset-top));
-}
-
-.app-footer {
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-.info-short {
-  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -323,51 +337,25 @@ button {
   }
 
   .app-footer {
-    height: auto;
-    flex-direction: column;
-    gap: 0.3rem;
-    padding: 0.5rem 0.5rem max(0.4rem, env(safe-area-inset-bottom));
+    padding: 0.4rem 0.5rem max(0.4rem, env(safe-area-inset-bottom));
   }
 
   .palette {
-    width: 100%;
     gap: 0.4rem;
-    justify-content: center;
   }
 
   .palette-item {
-    flex: 1;
-    max-width: 5rem;
-    padding: 0.5rem 0.2rem;
+    min-width: 3.8rem;
+    padding: 0.45rem 0.5rem;
     font-size: 0.85rem;
   }
 
-  .info-box {
-    display: none;
-  }
-
-  .footer-right {
-    position: static;
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .info-short {
-    display: block;
-    margin-right: auto;
-    font-size: 0.75rem;
-    color: #8b949e;
-  }
 }
 
 /* 狭いスマホ */
 @media (max-width: 380px) {
   .stat-item .label {
     letter-spacing: 0;
-  }
-
-  .palette-item {
-    font-size: 0.8rem;
   }
 }
 
@@ -408,35 +396,13 @@ button {
   }
 
   .app-footer {
-    height: auto;
-    flex-direction: row;
-    padding: 0.3rem 1rem max(0.3rem, env(safe-area-inset-bottom));
-  }
-
-  .palette {
-    width: auto;
-    gap: 0.5rem;
+    gap: 0.2rem;
+    padding: 0.25rem 1rem max(0.25rem, env(safe-area-inset-bottom));
   }
 
   .palette-item {
-    padding: 0.35rem 0.8rem;
+    padding: 0.3rem 0.7rem;
     font-size: 0.8rem;
   }
 
-  .info-box {
-    display: none;
-  }
-
-  .footer-right {
-    position: static;
-    width: auto;
-    margin-left: auto;
-    gap: 0.6rem;
-  }
-
-  .info-short {
-    display: block;
-    font-size: 0.75rem;
-    color: #8b949e;
-  }
 }
