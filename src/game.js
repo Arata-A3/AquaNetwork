@@ -3,6 +3,8 @@
 export const MAP_SIZE = 22;
 export const DISCOVER_COST = 30; // エリア開拓にかかるコスト
 export const TICK_MS = 300; // 水が流れる間隔
+// 別のタブや最小化で遅れた分をまとめて流すときの上限（1 時間分。重くならないように）
+export const MAX_CATCHUP_TICKS = Math.round((60 * 60 * 1000) / TICK_MS);
 const RATE_WINDOW = 10; // 人口増加率を何回分の流れで平均するか
 export const MAX_ELEVATION = 4;
 const ROCK_CHANCE = 0.15; // 開拓したマスが岩山になる確率
@@ -284,6 +286,13 @@ export function gameReducer(game, action) {
   switch (action.type) {
     case 'tick':
       return tick(game);
+    case 'ticks': {
+      // 遅れた回数だけまとめて流す
+      const n = Math.min(Math.max(0, Math.floor(action.n) || 0), MAX_CATCHUP_TICKS);
+      let g = game;
+      for (let i = 0; i < n; i++) g = tick(g);
+      return g;
+    }
     case 'click':
       return clickCell(game, action.x, action.y);
     case 'selectTool': {
