@@ -19,9 +19,11 @@ npm run dev
 - `src/game.js`: ゲームの状態と計算（水の流れ、施設の設置、時代）
 - `src/save.js`: セーブ（localStorage の `aquanetwork_save`）
 - `src/App.jsx`, `src/components/GridMap.jsx`: 画面
+- `public/icon.svg`, `public/apple-touch-icon.png`: アイコン
 - `public/version.json`: バージョンと変更の記録（画面右下の版を押すと一覧が開く）
 
 ## 変更の記録
 
+- v0.3 (2026-11-29): ゲームのアイコンを付けた。
 - v0.2 (2026-11-29): 人口増加率の表示を直した。自動セーブと「最初から」ボタン、バージョンの表示を付けた。
 - v0.1 (2026-11-10): 最初の版。
