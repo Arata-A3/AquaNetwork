@@ -96,3 +96,13 @@ test('まだ使えない時代の道具は選べない', () => {
   const g = blank(0);
   assert.equal(gameReducer(g, { type: 'selectTool', tool: 'aqueduct' }).activeTool, g.activeTool);
 });
+
+test('別のタブで遅れた分は、まとめて流すと 1 回ずつ流したのと同じになる（上限は 1 時間分）', () => {
+  const setup = () => { const g = blank(1, 0); put(g, 1, 1, 'source', 4); put(g, 2, 1, 'city', 0); return g; };
+  const one = run(setup(), 200);
+  const many = gameReducer(setup(), { type: 'ticks', n: 200 });
+  assert.equal(many.population, one.population);
+  assert.equal(many.map[1][2].big, one.map[1][2].big);
+  const capped = gameReducer(setup(), { type: 'ticks', n: 1e9 });
+  assert.ok(Number.isFinite(capped.population));
+});

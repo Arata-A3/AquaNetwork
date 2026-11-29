@@ -15,10 +15,23 @@ function App() {
   const [notice, setNotice] = useState(initial.corrupted ? 'セーブデータが壊れていたため、最初から始めました' : '');
   const versionRef = useRef(null);
 
-  // 水の流れ
+  // 水の流れ。別のタブや最小化の間はブラウザがタイマーを遅らせるので、
+  // 実際に過ぎた時間から流す回数を数え、遅れた分はまとめて流す
   useEffect(() => {
-    const id = setInterval(() => dispatch({ type: 'tick' }), TICK_MS);
-    return () => clearInterval(id);
+    let last = performance.now();
+    const step = () => {
+      const now = performance.now();
+      const n = Math.floor((now - last) / TICK_MS);
+      if (n <= 0) return;
+      last += n * TICK_MS;
+      dispatch(n === 1 ? { type: 'tick' } : { type: 'ticks', n });
+    };
+    const id = setInterval(step, TICK_MS);
+    document.addEventListener('visibilitychange', step);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', step);
+    };
   }, []);
 
   // 自動セーブ: 10 秒ごと・閉じるとき・裏に回ったとき
