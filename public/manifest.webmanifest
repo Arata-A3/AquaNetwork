@@ -1,6 +1,6 @@
 {
-  "name": "Aqua Network",
-  "short_name": "Aqua Network",
+  "name": "AquaNet",
+  "short_name": "AquaNet",
   "description": "標高に沿って水路を引き、水を都市へ届けて人口を増やしていくブラウザゲーム。",
   "start_url": "./",
   "scope": "./",
