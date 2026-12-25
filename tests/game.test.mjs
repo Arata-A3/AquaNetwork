@@ -1,13 +1,13 @@
 // ゲームの計算のテスト（node --test tests/）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GROW_TICKS, gameReducer, makeDefaultGame } from '../src/game.js';
+import { GOALS, GROW_TICKS, MAP_SIZE, advance, blockReason, canClick, gameReducer, makeDefaultGame } from '../src/game.js';
 
 // 全部開拓済み・標高 0・何も置いていない地図から始める（eraIndex: 0 = 第一紀）
 function blank(eraIndex = 3, population = 1e6) {
   const g = makeDefaultGame();
-  for (const row of g.map) for (const c of row) Object.assign(c, { elevation: 0, facility: null, discovered: true, waterLevel: 0 });
-  return { ...g, eraIndex, population };
+  for (const row of g.map) for (const c of row) Object.assign(c, { elevation: 0, terrain: 'grass', facility: null, discovered: true, waterLevel: 0 });
+  return { ...g, eraIndex, population, goalIndex: GOALS.length };
 }
 const put = (g, x, y, facility, elevation = 0, extra = {}) => Object.assign(g.map[y][x], { facility, elevation, ...extra });
 const run = (g, n) => { for (let i = 0; i < n; i++) g = gameReducer(g, { type: 'tick' }); return g; };
@@ -97,7 +97,7 @@ test('まだ使えない時代の道具は選べない', () => {
   assert.equal(gameReducer(g, { type: 'selectTool', tool: 'aqueduct' }).activeTool, g.activeTool);
 });
 
-test('別のタブで遅れた分は、まとめて流すと 1 回ずつ流したのと同じになる（上限は 1 時間分）', () => {
+test('別のタブで遅れた分は、まとめて流すと 1 回ずつ流したのと同じになる', () => {
   const setup = () => { const g = blank(1, 0); put(g, 1, 1, 'source', 4); put(g, 2, 1, 'city', 0); return g; };
   const one = run(setup(), 200);
   const many = gameReducer(setup(), { type: 'ticks', n: 200 });
@@ -105,4 +105,87 @@ test('別のタブで遅れた分は、まとめて流すと 1 回ずつ流し�
   assert.equal(many.map[1][2].big, one.map[1][2].big);
   const capped = gameReducer(setup(), { type: 'ticks', n: 1e9 });
   assert.ok(Number.isFinite(capped.population));
+});
+
+test('長い時間をまとめて進めると、直近の増え方の平均で人口が増える', () => {
+  const g = blank(0, 0);
+  put(g, 1, 1, 'source', 4);
+  put(g, 2, 1, 'city', 0);
+  const perTick = (run(g, 500).population - run(g, 400).population) / 100;
+  const long = advance(g, 10000);
+  assert.ok(Math.abs(long.population - (run(g, 400).population + perTick * 9600)) < 1e-6);
+});
+
+test('川は水路なしで隣の低い都市へ水を流す', () => {
+  let g = blank(0, 0);
+  Object.assign(g.map[5][5], { terrain: 'river', elevation: 2 });
+  put(g, 6, 5, 'city', 1);
+  put(g, 4, 5, 'city', 3); // 川より高い都市には流れない
+  g = run(g, 10);
+  assert.ok(g.population > 0);
+  assert.equal(g.map[5][4].fed, false);
+});
+
+test('ポンプは低い湖から水をくみ上げる', () => {
+  let g = blank(2, 0);
+  Object.assign(g.map[5][5], { terrain: 'lake', elevation: 0 });
+  put(g, 6, 5, 'pump', 2);
+  put(g, 7, 5, 'city', 2);
+  g = run(g, 20);
+  assert.ok(g.population > 0);
+});
+
+test('水の上には置けず、森は撤去で切り開くまで置けない', () => {
+  let g = blank();
+  Object.assign(g.map[3][3], { terrain: 'lake' });
+  Object.assign(g.map[4][4], { terrain: 'forest' });
+  g = gameReducer(g, { type: 'selectTool', tool: 'channel' });
+  assert.equal(canClick(g, 3, 3), false);
+  assert.equal(blockReason(g, 3, 3), '水の上には置けません');
+  assert.equal(blockReason(g, 4, 4), '森は撤去で切り開けます');
+  g = click(g, 'remove', 4, 4);
+  assert.equal(g.map[4][4].terrain, 'grass');
+  assert.equal(click(g, 'channel', 4, 4).map[4][4].facility, 'channel');
+});
+
+test('森の隣の都市は人口の増え方が 1.5 倍', () => {
+  const setup = forest => {
+    const g = blank(0, 0);
+    put(g, 1, 1, 'source', 4);
+    put(g, 2, 1, 'city', 0);
+    if (forest) g.map[2][2].terrain = 'forest';
+    return run(g, 20);
+  };
+  assert.ok(Math.abs(setup(true).population - 1.5 * setup(false).population) < 1e-9);
+});
+
+test('移動を選んでいるときは、押しても置かない', () => {
+  const g = gameReducer(blank(), { type: 'selectTool', tool: 'move' });
+  assert.equal(canClick(g, 2, 2), false);
+});
+
+test('目標を達成すると報酬がもらえ、次の目標へ進む', () => {
+  let g = { ...blank(0, 0), goalIndex: 1 }; // 都市に水を届ける
+  put(g, 1, 1, 'source', 4);
+  put(g, 2, 1, 'city', 0);
+  g = run(g, 2); // 1 回目で水が届き、2 回目で達成（次の目標は 1 回に 1 つずつ）
+  assert.equal(g.goalIndex, 2);
+  assert.equal(g.goalDone.reward, GOALS[1].reward);
+  assert.ok(g.population >= GOALS[1].reward);
+});
+
+test('新しい地図には川と湖と森があり、最初の開拓地に水源と川がある', () => {
+  for (let i = 0; i < 30; i++) {
+    const g = makeDefaultGame();
+    const cells = g.map.flat();
+    assert.ok(cells.some(c => c.terrain === 'lake'));
+    assert.ok(cells.some(c => c.terrain === 'forest'));
+    assert.ok(cells.some(c => c.terrain === 'river' && c.discovered));
+    assert.equal(g.map[10][10].facility, 'source');
+    assert.equal(cells.length, MAP_SIZE * MAP_SIZE);
+    // 川は湖へ向かって上らない
+    for (const c of cells.filter(c => c.terrain === 'river' || c.terrain === 'lake')) {
+      assert.equal(c.facility, null);
+    }
+  }
 });

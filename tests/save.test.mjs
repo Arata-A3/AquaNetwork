@@ -14,6 +14,7 @@ const { makeDefaultGame } = await import('../src/game.js');
 test('保存して読み込むと同じ状態に戻る', () => {
   const g = makeDefaultGame();
   g.population = 1234.5;
+  g.map[3][4].terrain = 'grass';
   g.map[3][4].facility = 'aqueduct';
   g.map[3][4].deck = 3;
   saveGame(g);
@@ -40,4 +41,23 @@ test('壊れたセーブは退避して最初から', () => {
   assert.equal(corrupted, true);
   assert.equal(game.population, 150);
   assert.equal(store.get(SAVE_KEY + '_corrupted'), '{broken');
+});
+
+test('地形・目標・離れていた時間が戻る', () => {
+  const g = makeDefaultGame();
+  g.map[1][1].terrain = 'forest';
+  g.goalIndex = 4;
+  saveGame(g);
+  const later = Date.now() + 5 * 60 * 1000;
+  const { game, awayMs } = loadGame(later);
+  assert.equal(game.map[1][1].terrain, 'forest');
+  assert.equal(game.goalIndex, 4);
+  assert.ok(awayMs >= 5 * 60 * 1000 - 1000);
+});
+
+test('川・湖のマスの施設は読み込むときに外す', () => {
+  const g = makeDefaultGame();
+  Object.assign(g.map[2][2], { terrain: 'lake', facility: 'city' });
+  saveGame(g);
+  assert.equal(loadGame().game.map[2][2].facility, null);
 });

@@ -1,39 +1,216 @@
+/* 色はすべてここの変数で決める（ライト・ダーク） */
 :root {
-  --bg-color: #0d1117;
-  --text-color: #c9d1d9;
-  --panel-bg: #161b22;
-  --border-color: #30363d;
-  --water-color: #58a6ff;
-  --water-bg: rgba(88, 166, 255, 0.2);
-  --accent-color: #238636;
-  --accent-hover: #2ea043;
-  
-  /* 高度ごとの色分け */
-  --elev-0: #1a1e24;
-  --elev-1: #242931;
-  --elev-2: #2d343e;
-  --elev-3: #373f4b;
-  --elev-4: #404a58;
+  --sky-top: #cde8f6;
+  --sky-bottom: #eef6e6;
+  --panel: rgba(255, 255, 255, 0.9);
+  --panel-solid: #ffffff;
+  --panel-hover: #eef5f0;
+  --text: #22322a;
+  --muted: #56675d;
+  --line: rgba(40, 70, 50, 0.14);
+  --shadow: 0 6px 20px rgba(40, 70, 50, 0.16);
+  --accent: #1f7fc8;
+  --accent-soft: rgba(31, 127, 200, 0.12);
+  --on-accent: #ffffff;
+  --good: #23864c;
+  --ready: #e0892b;
+  --danger: #c4442c;
+
+  /* 地図 */
+  --g0: #a9d18a;
+  --g1: #9dc97b;
+  --g2: #91be6d;
+  --g3: #85b360;
+  --g4: #c3d98c;
+  --side-l: #9a7650;
+  --side-r: #7b5b3b;
+  --tile-line: rgba(50, 80, 40, 0.18);
+  --fog: #dde8da;
+  --fog-line: rgba(255, 255, 255, 0.85);
+  --frontier: #cfdeca;
+  --frontier-mark: rgba(60, 100, 60, 0.45);
+  --water: #49a8e4;
+  --lake: #3a96d6;
+  --wave: rgba(255, 255, 255, 0.75);
+  --stone: #cfc7b8;
+  --trough: #b7afa1;
+  --flow: #3aa2ea;
+  --wall-l: #f7f0e3;
+  --wall-r: #e0d3bc;
+  --roof-l: #db7449;
+  --roof-r: #b85835;
+  --tower-l: #eef2f6;
+  --tower-r: #c9d3dd;
+  --tower-t: #f8fafc;
+  --pillar-l: #ddd4c4;
+  --pillar-r: #b9ad99;
+  --deck: #e8e0d1;
+  --pump-l: #e6b95b;
+  --pump-r: #c39640;
+  --pump-roof-l: #8f5d3d;
+  --pump-roof-r: #74472c;
+  --leaf-l: #4f9b4a;
+  --leaf-r: #3c7f3a;
+  --trunk: #7a5332;
+  --rock-l: #a2a7ac;
+  --rock-r: #80868c;
+  --rock-t: #c0c4c8;
+  --cloud: #ffffff;
+  --mark-ok: #ffffff;
+  --mark-ng: #d9472b;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --sky-top: #0d1b29;
+  --sky-bottom: #132a25;
+  --panel: rgba(20, 31, 37, 0.9);
+  --panel-solid: #16232a;
+  --panel-hover: #203139;
+  --text: #e5eee8;
+  --muted: #a3b5ab;
+  --line: rgba(255, 255, 255, 0.12);
+  --shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  --accent: #58b6f5;
+  --accent-soft: rgba(88, 182, 245, 0.16);
+  --on-accent: #08202f;
+  --good: #6fd39a;
+  --ready: #f2a54e;
+  --danger: #f07a62;
+  --g0: #2f5a3a;
+  --g1: #35643f;
+  --g2: #3b6e44;
+  --g3: #42794a;
+  --g4: #55864c;
+  --side-l: #4b3826;
+  --side-r: #3a2b1c;
+  --tile-line: rgba(0, 0, 0, 0.25);
+  --fog: #1a292d;
+  --fog-line: rgba(255, 255, 255, 0.06);
+  --frontier: #22363a;
+  --frontier-mark: rgba(180, 220, 200, 0.4);
+  --water: #2f8fd6;
+  --lake: #2879bd;
+  --wave: rgba(255, 255, 255, 0.35);
+  --stone: #77736b;
+  --trough: #66625b;
+  --flow: #5cc6ff;
+  --wall-l: #d8cdb8;
+  --wall-r: #b2a58b;
+  --roof-l: #b95d3b;
+  --roof-r: #934628;
+  --tower-l: #c9d1da;
+  --tower-r: #9aa6b2;
+  --tower-t: #dfe5eb;
+  --pillar-l: #a69d8e;
+  --pillar-r: #847a6a;
+  --deck: #b5ad9f;
+  --pump-l: #c99b45;
+  --pump-r: #a07a33;
+  --pump-roof-l: #6e452c;
+  --pump-roof-r: #563520;
+  --leaf-l: #3c7a3a;
+  --leaf-r: #2d612d;
+  --trunk: #5a3d25;
+  --rock-l: #7c8186;
+  --rock-r: #5f646a;
+  --rock-t: #989ca1;
+  --cloud: #d7dee5;
+  --mark-ok: #ffffff;
+  --mark-ng: #ff6a4d;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --sky-top: #0d1b29;
+    --sky-bottom: #132a25;
+    --panel: rgba(20, 31, 37, 0.9);
+    --panel-solid: #16232a;
+    --panel-hover: #203139;
+    --text: #e5eee8;
+    --muted: #a3b5ab;
+    --line: rgba(255, 255, 255, 0.12);
+    --shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    --accent: #58b6f5;
+    --accent-soft: rgba(88, 182, 245, 0.16);
+    --on-accent: #08202f;
+    --good: #6fd39a;
+    --ready: #f2a54e;
+    --danger: #f07a62;
+    --g0: #2f5a3a;
+    --g1: #35643f;
+    --g2: #3b6e44;
+    --g3: #42794a;
+    --g4: #55864c;
+    --side-l: #4b3826;
+    --side-r: #3a2b1c;
+    --tile-line: rgba(0, 0, 0, 0.25);
+    --fog: #1a292d;
+    --fog-line: rgba(255, 255, 255, 0.06);
+    --frontier: #22363a;
+    --frontier-mark: rgba(180, 220, 200, 0.4);
+    --water: #2f8fd6;
+    --lake: #2879bd;
+    --wave: rgba(255, 255, 255, 0.35);
+    --stone: #77736b;
+    --trough: #66625b;
+    --flow: #5cc6ff;
+    --wall-l: #d8cdb8;
+    --wall-r: #b2a58b;
+    --roof-l: #b95d3b;
+    --roof-r: #934628;
+    --tower-l: #c9d1da;
+    --tower-r: #9aa6b2;
+    --tower-t: #dfe5eb;
+    --pillar-l: #a69d8e;
+    --pillar-r: #847a6a;
+    --deck: #b5ad9f;
+    --pump-l: #c99b45;
+    --pump-r: #a07a33;
+    --pump-roof-l: #6e452c;
+    --pump-roof-r: #563520;
+    --leaf-l: #3c7a3a;
+    --leaf-r: #2d612d;
+    --trunk: #5a3d25;
+    --rock-l: #7c8186;
+    --rock-r: #5f646a;
+    --rock-t: #989ca1;
+    --cloud: #d7dee5;
+    --mark-ok: #ffffff;
+    --mark-ng: #ff6a4d;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  overflow: hidden;
 }
 
 body {
   margin: 0;
   padding: 0;
-  background-color: var(--bg-color);
-  color: var(--text-color);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  overflow: hidden; /* スクロールバー非表示 */
+  background: var(--sky-bottom);
+  color: var(--text);
+  font-family: 'Hiragino Maru Gothic ProN', 'BIZ UDPGothic', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+  /* 日本語を文節の区切りで折り返す */
+  word-break: auto-phrase;
+  line-break: strict;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
 }
 
-html,
-body {
-  overflow-x: clip;
-}
-
-* {
-  box-sizing: border-box;
+button {
+  font-family: inherit;
+  color: inherit;
+  touch-action: manipulation;
 }

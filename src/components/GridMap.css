@@ -1,65 +1,239 @@
-/* src/components/GridMap.css */
-
 .map-wrapper {
-  perspective: 1500px;
+  position: absolute;
+  inset: 0;
   display: flex;
   justify-content: center;
   align-items: center;
-  width: 100%;
-  height: 100%;
-  position: relative;
   overflow: hidden;
   touch-action: none; /* 指でのスクロール・拡大はゲーム側で扱う */
+  background: linear-gradient(var(--sky-top), var(--sky-bottom) 70%);
+}
+
+.map-wrapper.moving {
   cursor: grab;
 }
 
-.map-wrapper:active {
+.map-wrapper.moving:active {
   cursor: grabbing;
 }
 
 /* ドラッグ・拡大縮小で動かす層 */
 .map-pan {
-  transform-style: preserve-3d;
+  flex: none;
   transform-origin: center;
 }
 
-/* 透明な層が傾いたマスの手前に来て、タップを横取りしないようにする（反応するのはマスだけ） */
-.map-pan,
-.grid-container,
-.grid-row {
+.map-svg {
+  display: block;
+  overflow: visible;
+}
+
+.cell {
+  cursor: pointer;
+}
+
+.map-wrapper.moving .cell {
+  cursor: inherit;
+}
+
+/* 地面 */
+.side-l { fill: var(--side-l); }
+.side-r { fill: var(--side-r); }
+.top { stroke: var(--tile-line); stroke-width: 1; }
+.g-0 { fill: var(--g0); }
+.g-1 { fill: var(--g1); }
+.g-2 { fill: var(--g2); }
+.g-3 { fill: var(--g3); }
+.g-4 { fill: var(--g4); }
+.water-river { fill: var(--water); }
+.water-lake { fill: var(--lake); }
+
+.wave {
+  fill: none;
+  stroke: var(--wave);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  animation: wave 2.4s ease-in-out infinite;
+}
+
+@keyframes wave {
+  0%, 100% { opacity: 0.25; transform: translateX(-2px); }
+  50% { opacity: 1; transform: translateX(2px); }
+}
+
+/* 霧（まだ開拓していないマス） */
+.fog-top {
+  fill: var(--fog);
+  stroke: var(--fog-line);
+  stroke-width: 1;
+}
+
+.frontier .fog-top {
+  fill: var(--frontier);
+}
+
+.fog-plus {
+  stroke: var(--frontier-mark);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+/* 木 */
+.trunk { fill: var(--trunk); }
+.leaf-l { fill: var(--leaf-l); }
+.leaf-r { fill: var(--leaf-r); }
+
+/* 水路 */
+.trough {
+  fill: none;
+  stroke: var(--trough);
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+
+.trough-node { fill: var(--trough); }
+
+.flow {
+  fill: none;
+  stroke: var(--flow);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 7 3;
+  animation: flow 0.9s linear infinite;
+}
+
+.flow-node { fill: var(--flow); }
+
+@keyframes flow {
+  to { stroke-dashoffset: -10; }
+}
+
+/* 水源・貯水池 */
+.stone { fill: var(--stone); }
+.pool { fill: var(--water); }
+
+.ripple {
+  fill: none;
+  stroke: var(--wave);
+  stroke-width: 1.2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ripple 1.8s ease-out infinite;
+}
+
+@keyframes ripple {
+  from { transform: scale(0.6); opacity: 1; }
+  to { transform: scale(2.2); opacity: 0; }
+}
+
+.spout {
+  fill: none;
+  stroke: var(--flow);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+/* 箱（建物など） */
+.house .bx-l { fill: var(--wall-l); }
+.house .bx-r { fill: var(--wall-r); }
+.house .rf-l { fill: var(--roof-l); }
+.house .rf-r { fill: var(--roof-r); }
+.tower .bx-l { fill: var(--tower-l); }
+.tower .bx-r { fill: var(--tower-r); }
+.tower .bx-t { fill: var(--tower-t); }
+.pillar .bx-l { fill: var(--pillar-l); }
+.pillar .bx-r { fill: var(--pillar-r); }
+.pillar .bx-t { fill: var(--deck); }
+.rim .bx-l { fill: var(--pillar-l); }
+.rim .bx-r { fill: var(--pillar-r); }
+.rim .bx-t { fill: var(--deck); }
+.pump .bx-l { fill: var(--pump-l); }
+.pump .bx-r { fill: var(--pump-r); }
+.pump .rf-l { fill: var(--pump-roof-l); }
+.pump .rf-r { fill: var(--pump-roof-r); }
+.deck { fill: var(--deck); }
+
+.city polygon {
+  stroke: rgba(0, 0, 0, 0.12);
+  stroke-width: 0.6;
+}
+
+/* 水が届いていない都市は色を落とす */
+.city.dry {
+  filter: saturate(0.2) brightness(0.92);
+  opacity: 0.8;
+}
+
+.wheel {
+  fill: none;
+  stroke: var(--pump-roof-l);
+  stroke-width: 2;
+}
+
+.wheel-spoke {
+  stroke: var(--pump-roof-l);
+  stroke-width: 1.4;
+}
+
+/* 降雨装置 */
+.pole {
+  stroke: var(--pillar-r);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.raincloud ellipse { fill: var(--cloud); }
+
+.drops {
+  stroke: var(--flow);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  animation: drops 0.8s linear infinite;
+}
+
+@keyframes drops {
+  from { transform: translateY(-3px); opacity: 1; }
+  to { transform: translateY(6px); opacity: 0; }
+}
+
+/* 岩山 */
+.rock-l { fill: var(--rock-l); }
+.rock-r { fill: var(--rock-r); }
+.rock-t { fill: var(--rock-t); }
+
+/* 指しているマスの枠 */
+.marks {
   pointer-events: none;
 }
 
-.grid-cell {
-  pointer-events: auto;
+.mark {
+  fill: rgba(255, 255, 255, 0.18);
+  stroke-width: 2;
+  stroke-linejoin: round;
 }
+
+.mark.ok { stroke: var(--mark-ok); }
+.mark.ng { stroke: var(--mark-ng); fill: rgba(217, 71, 43, 0.12); }
 
 /* 拡大・縮小・中央に戻す */
 .map-controls {
   position: absolute;
-  right: 0.75rem;
-  bottom: 0.75rem;
+  right: 12px;
+  bottom: calc(var(--dock-h, 150px) + 12px);
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 8px;
   z-index: 5;
 }
 
 .map-controls button {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   display: grid;
   place-items: center;
-  background-color: var(--panel-bg);
-  color: var(--text-color);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: 14px;
   cursor: pointer;
-  touch-action: manipulation;
-}
-
-.map-controls button:hover {
-  background-color: var(--elev-2);
 }
 
 .map-controls .icon {
@@ -68,172 +242,11 @@
   vertical-align: 0;
 }
 
-.grid-container {
-  display: flex;
-  flex-direction: column;
-  background-color: transparent;
-  padding: 2rem;
-  border-radius: 8px;
-  transform: rotateX(60deg) rotateZ(-45deg);
-  transform-style: preserve-3d;
-  transition: transform 0.3s ease;
-}
-
-.grid-row {
-  display: flex;
-  transform-style: preserve-3d;
-}
-
-.grid-cell {
-  width: 44px;
-  height: 44px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  cursor: pointer;
-  transition: transform 0.2s;
-  transform-style: preserve-3d;
-}
-
-.grid-cell:hover {
-  filter: brightness(1.3);
-}
-
-/* 標高の色と高さ */
-.elev-0 { background-color: var(--elev-0); transform: translateZ(0px); }
-.elev-1 { background-color: var(--elev-1); transform: translateZ(10px); box-shadow: -2px 2px 0px rgba(0,0,0,0.6); }
-.elev-2 { background-color: var(--elev-2); transform: translateZ(20px); box-shadow: -4px 4px 0px rgba(0,0,0,0.6); }
-.elev-3 { background-color: var(--elev-3); transform: translateZ(30px); box-shadow: -6px 6px 0px rgba(0,0,0,0.6); }
-.elev-4 { background-color: var(--elev-4); transform: translateZ(40px); box-shadow: -8px 8px 0px rgba(0,0,0,0.6); }
-
-/* 未開拓エリア */
-.undiscovered {
-  background-color: #07090b;
-  transform: translateZ(-10px);
-  border: 1px dashed rgba(255,255,255,0.1);
-}
-.undiscovered:hover {
-  background-color: #111;
-  box-shadow: inset 0 0 10px rgba(255,255,255,0.1);
-}
-
-.fog-icon {
-  width: 20px;
-  height: 20px;
-  color: #c9d1d9;
-  opacity: 0.3;
-  transform: translateZ(12px) rotateZ(45deg) rotateX(-60deg); /* 浮かせてから起こす（下半分がマスに隠れないように） */
-  pointer-events: none;
-}
-
-/* 水のレイヤー */
-.water-layer {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: var(--water-color);
-  pointer-events: none;
-  transition: opacity 0.3s linear;
-  z-index: 1;
-}
-
-/* 施設アイコン */
-.facility-icon {
-  position: absolute;
-  z-index: 2;
-  width: 60%;
-  height: 60%;
-  transform: translateZ(14px) rotateZ(45deg) rotateX(-60deg);
-  box-shadow: 0 4px 8px rgba(0,0,0,0.5);
-  pointer-events: none;
-}
-
-.fac-source {
-  border-radius: 50%;
-  background-color: #2ea043;
-  border: 4px solid #fff;
-  animation: pulse 1.5s infinite;
-}
-
-.fac-channel {
-  background-color: rgba(255, 255, 255, 0.2);
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  transform: translateZ(5px);
-  width: 80%;
-  height: 80%;
-}
-
-.fac-pump {
-  background-color: #d29922;
-  border: 2px solid #fff;
-  border-radius: 4px;
-  transform: translateZ(5px);
-  width: 70%;
-  height: 70%;
-}
-
-.fac-city {
-  background-color: #ffd33d;
-  shape-outside: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
-  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
-  border: 2px solid #fff;
-}
-
-.fac-rock {
-  background-color: #484f58;
-  border-radius: 8px;
-  width: 80%;
-  height: 80%;
-  box-shadow: inset 0 0 10px #000, 0 8px 16px rgba(0,0,0,0.8);
-  /* 岩山は撤去不可の障害物 */
-}
-
-.fac-aqueduct {
-  background-color: #8b949e;
-  border: 2px solid #c9d1d9;
-  border-radius: 2px;
-  transform: translateZ(calc(5px + var(--deck, 0px)));
-  width: 90%;
-  height: 90%;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.4), 0 6px 0 rgba(0, 0, 0, 0.5);
-}
-
-.fac-reservoir {
-  background-color: rgba(88, 166, 255, 0.25);
-  border: 4px solid #8b949e;
-  border-radius: 6px;
-  transform: translateZ(5px);
-  width: 90%;
-  height: 90%;
-}
-
-.fac-rain {
-  border-radius: 50% 50% 40% 40%;
-  background-color: #8b949e;
-  border: 2px solid #fff;
-  box-shadow: 0 10px 0 -4px rgba(88, 166, 255, 0.8);
-}
-
-/* 大都市: 大きく、中が橙色 */
-.fac-city.big {
-  width: 80%;
-  height: 80%;
-  background: radial-gradient(#f0883e 0 30%, #ffd33d 31%);
-}
-
-@keyframes pulse {
-  0% { transform: translateZ(14px) rotateZ(45deg) rotateX(-60deg) scale(0.9); box-shadow: 0 0 0 0 rgba(46, 160, 67, 0.7); }
-  70% { transform: translateZ(14px) rotateZ(45deg) rotateX(-60deg) scale(1.1); box-shadow: 0 0 0 10px rgba(46, 160, 67, 0); }
-  100% { transform: translateZ(14px) rotateZ(45deg) rotateX(-60deg) scale(0.9); box-shadow: 0 0 0 0 rgba(46, 160, 67, 0); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .fac-source {
+  .wave,
+  .flow,
+  .ripple,
+  .drops {
     animation: none;
-    transform: translateZ(14px) rotateZ(45deg) rotateX(-60deg);
   }
 }

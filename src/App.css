@@ -1,408 +1,607 @@
-.app-container {
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  height: 100dvh;
-  padding-left: env(safe-area-inset-left);
-  padding-right: env(safe-area-inset-right);
-}
-
-/* Header */
-.app-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.5rem 2rem;
-  background-color: var(--panel-bg);
-  border-bottom: 1px solid var(--border-color);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-  z-index: 10;
-}
-
-.header-left {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
-.title {
-  font-size: 1.5rem;
-  font-weight: 800;
-  letter-spacing: 1px;
-  color: var(--water-color);
-  text-shadow: 0 0 10px rgba(88, 166, 255, 0.5);
-}
-
-.era-badge {
-  font-size: 0.8rem;
-  background-color: var(--elev-2);
-  padding: 0.2rem 0.8rem;
-  border-radius: 12px;
-  color: #8b949e;
-  border: 1px solid var(--border-color);
-  font-weight: bold;
-}
-
-.stats {
-  display: flex;
-  align-items: center;
-  gap: 2rem;
-}
-
-.stat-item {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  background-color: var(--elev-1);
-  padding: 0.5rem 1rem;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-}
-
-.stat-item .label {
-  font-size: 0.65rem;
-  color: #8b949e;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-
-.stat-item .value {
-  font-size: 1.5rem;
-  font-weight: bold;
-  font-variant-numeric: tabular-nums;
-  color: #fff;
-}
-
-.pop-sec {
-  color: var(--accent-hover) !important;
-}
-
-/* Evolution (Prestige) UI */
-.evolution-container {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  width: 250px;
-  gap: 0.4rem;
-}
-
-.next-req {
-  font-size: 0.8rem;
-  color: #8b949e;
-}
-
-.evolve-progress-bar {
-  width: 100%;
-  height: 12px;
-  background-color: var(--elev-0);
-  border-radius: 6px;
+.app {
+  position: fixed;
+  inset: 0;
   overflow: hidden;
-  border: 1px solid var(--border-color);
+  --pad: 12px;
+  --safe-l: max(var(--pad), env(safe-area-inset-left));
+  --safe-r: max(var(--pad), env(safe-area-inset-right));
 }
 
-.progress-fill {
-  height: 100%;
-  background-color: var(--water-color);
-  transition: width 0.3s ease;
-  box-shadow: 0 0 8px var(--water-color);
+/* 地図の上に浮かぶ札 */
+.glass {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 
-.evolve-btn {
-  width: 100%;
-  padding: 0.6rem;
-  background-color: var(--accent-color);
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  font-weight: bold;
-  cursor: pointer;
-  animation: pulse-btn 2s infinite;
-  transition: all 0.2s;
-}
-
-.evolve-btn:hover {
-  background-color: var(--accent-hover);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 15px rgba(35, 134, 54, 0.4);
-}
-
-@keyframes pulse-btn {
-  0% { box-shadow: 0 0 0 0 rgba(46, 160, 67, 0.7); }
-  70% { box-shadow: 0 0 0 10px rgba(46, 160, 67, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(46, 160, 67, 0); }
-}
-
-/* Main Content */
-.app-main {
-  flex: 1;
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background-color: var(--bg-color);
-}
-
-/* Footer / Palette */
-.app-footer {
-  background-color: var(--panel-bg);
-  border-top: 1px solid var(--border-color);
-  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.5);
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.5rem 1rem max(0.4rem, env(safe-area-inset-bottom));
-}
-
-/* 施設のボタン: 入りきらないときは横にスクロール */
-.palette {
-  display: flex;
-  gap: 0.6rem;
-  overflow-x: auto;
-  padding: 4px 2px;
-  scrollbar-width: thin;
-}
-
-/* 入りきるときは中央に寄せる（スクロールするときは左端から見える） */
-.palette-item:first-child {
-  margin-left: auto;
-}
-
-.palette-item:last-child {
-  margin-right: auto;
-}
-
-.palette-item {
-  flex: 0 0 auto;
-  min-width: 4.5rem;
-  padding: 0.55rem 1rem;
-  background-color: var(--elev-1);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  transition: all 0.2s ease;
-  user-select: none;
-  font-size: 0.9rem;
-}
-
-.palette-item:hover {
-  background-color: var(--elev-2);
-  border-color: #8b949e;
-}
-
-.palette-item.active {
-  background-color: rgba(88, 166, 255, 0.15);
-  border-color: var(--water-color);
-  color: var(--water-color);
-}
-
-/* 選んでいる施設の説明・最初から・版 */
-.footer-bottom {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-size: 0.75rem;
-  color: #8b949e;
-}
-
-.tool-desc {
-  flex: 1;
-  min-width: 0;
-}
-
-.tool-desc b {
-  color: var(--text-color);
-}
-
-.discover-cost {
-  margin-left: 1rem;
-  white-space: nowrap;
-}
-
-/* アイコン（文字と並べる） */
 .icon {
   width: 1.2em;
   height: 1.2em;
   vertical-align: -0.25em;
+  flex: none;
 }
 
-.title {
-  margin: 0;
+/* 上: 時代の輪・人口・時代・目標・設定 */
+.hud-top {
+  position: absolute;
+  top: max(var(--pad), env(safe-area-inset-top));
+  left: var(--safe-l);
+  right: var(--safe-r);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 10;
 }
 
-.palette-item {
-  font-family: inherit;
-  color: inherit;
-  text-align: center;
-  touch-action: manipulation;
+.hud-top > * {
+  pointer-events: auto;
 }
 
-.reset-btn,
-.version {
-  background: none;
+.hud-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(360px, 100%);
+  min-width: 0;
+  flex: 0 1 360px;
+  pointer-events: none;
+}
+
+.hud-cards > * {
+  pointer-events: auto;
+}
+
+.card {
+  border-radius: 16px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pop-card .icon {
+  color: var(--muted);
+}
+
+.pop-num {
+  font-size: 1.45rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.pop-unit {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-left: -4px;
+}
+
+.pop-rate {
+  margin-left: auto;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--good);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.era-card {
+  font-size: 0.8rem;
+  padding: 6px 8px 6px 14px;
+  min-height: 36px;
+}
+
+.era-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.era-name b {
+  color: var(--accent);
+}
+
+.era-next {
+  margin-left: auto;
+  color: var(--muted);
+  white-space: nowrap;
+  padding-right: 6px;
+}
+
+.evolve-btn {
+  margin-left: auto;
   border: none;
-  color: #8b949e;
-  font-family: inherit;
+  border-radius: 999px;
+  padding: 5px 14px;
+  background: var(--ready);
+  color: #2a1600;
+  font-weight: 800;
+  font-size: 0.8rem;
+  cursor: pointer;
+  white-space: nowrap;
+  animation: glow 1.6s ease-in-out infinite;
+}
+
+@keyframes glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(224, 137, 43, 0.55); }
+  50% { box-shadow: 0 0 0 7px rgba(224, 137, 43, 0); }
+}
+
+.goal-card {
+  font-size: 0.8rem;
+  padding: 6px 14px;
+}
+
+.goal-card .icon {
+  color: var(--accent);
+}
+
+.goal-text {
+  font-weight: 700;
+  min-width: 0;
+}
+
+.goal-progress {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.goal-reward {
+  margin-left: auto;
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--good);
+}
+
+/* 時代の輪: 次の時代までの進み具合。進めるときは押せる */
+.era-ring {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: default;
+}
+
+.era-ring svg {
+  position: absolute;
+  inset: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+}
+
+.ring-bg {
+  fill: none;
+  stroke: var(--accent-soft);
+  stroke-width: 5;
+}
+
+.ring-fill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.4s ease;
+}
+
+.ring-num {
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--accent);
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.era-ring.ready {
+  cursor: pointer;
+  animation: glow 1.6s ease-in-out infinite;
+}
+
+.era-ring.ready .ring-fill {
+  stroke: var(--ready);
+}
+
+.ring-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--ready);
+}
+
+.era-ring:disabled {
+  color: inherit;
+  opacity: 1;
+}
+
+.hud-right {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.icon-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: var(--text);
+}
+
+.icon-btn.glass {
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.icon-btn:hover,
+.map-controls button:hover {
+  background: var(--panel-hover);
+}
+
+.version {
+  border: none;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.7rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.version:hover {
+  color: var(--text);
+}
+
+/* 下: 選んでいる道具の説明と、道具の列 */
+.dock {
+  position: absolute;
+  left: var(--safe-l);
+  right: var(--safe-r);
+  bottom: max(var(--pad), env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.dock > * {
+  pointer-events: auto;
+  max-width: 100%;
+}
+
+.hint {
+  border-radius: 14px;
+  padding: 7px 8px 7px 14px;
+  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(100%, 720px);
+}
+
+.hint b {
+  white-space: nowrap;
+  color: var(--accent);
+}
+
+.hint-desc {
+  min-width: 0;
+}
+
+.hint-chip {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 0.72rem;
+  color: var(--muted);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+.toolbar {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 22px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: min(100%, 900px);
+}
+
+.toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+.tool {
+  flex: none;
+  width: 66px;
+  padding: 7px 0 5px;
+  border: none;
+  border-radius: 16px;
+  background: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--text);
+  transition: background 0.15s, color 0.15s;
+}
+
+.tool .icon {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 1px;
+}
+
+.tool:hover {
+  background: var(--panel-hover);
+}
+
+.tool-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tool-cost {
+  font-size: 0.68rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-height: 1em;
+  line-height: 1;
+}
+
+.tool.short .tool-cost {
+  color: var(--danger);
+}
+
+.tool.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.tool.active .tool-cost {
+  color: var(--on-accent);
+  opacity: 0.85;
+}
+
+/* お知らせ（ダイアログより手前に出るポップオーバー） */
+.toast {
+  inset: auto;
+  margin: 0;
+  position: fixed;
+  left: 50%;
+  top: max(84px, calc(env(safe-area-inset-top) + 84px));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(92vw, 420px);
+  padding: 10px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel-solid);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 0.88rem;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.toast:empty {
+  display: none;
+}
+
+.toast-icon {
+  width: 26px;
+  height: 26px;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.toast-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.toast-body b {
+  font-size: 0.78rem;
+  color: var(--accent);
+}
+
+.toast-reward {
+  font-weight: 800;
+  color: var(--good);
+  white-space: nowrap;
+}
+
+.toast.warn {
+  border-color: var(--danger);
+}
+
+/* 設定 */
+.settings {
+  width: min(92vw, 380px);
+  border: none;
+  border-radius: 20px;
+  padding: 6px 18px 20px;
+  background: var(--panel-solid);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.settings::backdrop {
+  background: rgba(10, 25, 20, 0.4);
+}
+
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.settings h3 {
+  margin: 14px 0 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.seg button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 4px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: none;
   font-size: 0.75rem;
   cursor: pointer;
-  padding: 0.2rem 0.4rem;
-  border-radius: 4px;
+  white-space: nowrap;
 }
 
-.reset-btn:hover,
-.version:hover {
-  color: var(--text-color);
-  background-color: var(--elev-1);
+.seg button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
 }
 
-/* お知らせ */
-.notice {
-  position: absolute;
-  top: 1rem;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0.6rem 1.2rem;
-  background-color: var(--panel-bg);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-  z-index: 20;
-}
-
-button {
-  touch-action: manipulation;
-}
-
-.app-header {
-  padding-top: max(0.5rem, env(safe-area-inset-top));
+.danger-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--danger);
+  background: none;
+  color: var(--danger);
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .evolve-btn {
+  .evolve-btn,
+  .era-ring.ready {
     animation: none;
   }
 }
 
 /* スマホ縦向き・狭い画面 */
-@media (max-width: 768px) {
-  .app-header {
+@media (max-width: 600px) {
+  .app {
+    --pad: 8px;
+  }
+
+  .hud-top {
+    gap: 6px;
+  }
+
+  .hud-cards {
+    flex: 1 1 0;
+    width: auto;
+  }
+
+  .goal-card {
     flex-wrap: wrap;
-    gap: 0.4rem;
-    padding: max(0.4rem, env(safe-area-inset-top)) 0.75rem 0.5rem;
+    row-gap: 2px;
   }
 
-  .header-left {
+  .pop-rate {
+    font-size: 0.78rem;
+  }
+
+  .era-ring {
+    width: 50px;
+    height: 50px;
+  }
+
+  .card {
+    padding: 6px 12px;
+    border-radius: 14px;
+  }
+
+  .pop-num {
+    font-size: 1.25rem;
+  }
+
+  .hint-chip {
+    display: none;
+  }
+
+  .hint {
+    font-size: 0.75rem;
+  }
+
+  .tool {
+    width: 58px;
+  }
+}
+
+/* とても狭い画面では時代の名前を省く */
+@media (max-width: 360px) {
+  .era-title {
+    display: none;
+  }
+}
+
+/* スマホ横向き（高さが低い）: 上の札を横に並べ、説明を隠す */
+@media (max-height: 520px) and (orientation: landscape) {
+  .hud-cards {
     flex-direction: row;
-    align-items: center;
-    gap: 0.6rem;
-    width: 100%;
+    flex-wrap: wrap;
+    width: auto;
+    flex: 1 1 auto;
   }
 
-  .title {
-    font-size: 1.15rem;
+  .hud-cards > .card {
+    flex: 0 1 auto;
   }
 
-  .era-badge {
-    font-size: 0.7rem;
-    padding: 0.15rem 0.6rem;
-  }
-
-  .stats {
-    width: 100%;
-    gap: 0.5rem;
-  }
-
-  .stat-item {
-    padding: 0.3rem 0.6rem;
-  }
-
-  .stat-item .value {
+  .pop-num {
     font-size: 1.1rem;
   }
 
-  .evolution-container {
-    flex: 1;
-    width: auto;
-    min-width: 0;
+  .hint {
+    display: none;
   }
 
-  .next-req {
-    font-size: 0.7rem;
+  .tool {
+    padding: 5px 0 4px;
   }
 
-  .evolve-btn {
-    padding: 0.5rem;
+  .toast {
+    top: 70px;
   }
-
-  .app-footer {
-    padding: 0.4rem 0.5rem max(0.4rem, env(safe-area-inset-bottom));
-  }
-
-  .palette {
-    gap: 0.4rem;
-  }
-
-  .palette-item {
-    min-width: 3.8rem;
-    padding: 0.45rem 0.5rem;
-    font-size: 0.85rem;
-  }
-
-}
-
-/* 狭いスマホ */
-@media (max-width: 380px) {
-  .stat-item .label {
-    letter-spacing: 0;
-  }
-}
-
-/* スマホ横向き（高さが低い） */
-@media (max-height: 520px) and (orientation: landscape) {
-  .app-header {
-    flex-wrap: nowrap;
-    padding: max(0.25rem, env(safe-area-inset-top)) 1rem 0.25rem;
-  }
-
-  .header-left {
-    width: auto;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.1rem;
-  }
-
-  .title {
-    font-size: 1rem;
-  }
-
-  .stats {
-    width: auto;
-    gap: 0.6rem;
-  }
-
-  .stat-item {
-    padding: 0.2rem 0.6rem;
-  }
-
-  .stat-item .value {
-    font-size: 1rem;
-  }
-
-  .evolution-container {
-    width: 180px;
-    flex: none;
-  }
-
-  .app-footer {
-    gap: 0.2rem;
-    padding: 0.25rem 1rem max(0.25rem, env(safe-area-inset-bottom));
-  }
-
-  .palette-item {
-    padding: 0.3rem 0.7rem;
-    font-size: 0.8rem;
-  }
-
 }
