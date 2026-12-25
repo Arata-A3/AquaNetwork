@@ -221,6 +221,20 @@ const MapLayer = memo(function MapLayer({ map }) {
   return order.map(c => <Cell key={`${c.x}-${c.y}`} cell={c} map={map} frontier={!c.discovered && isFrontier(c)} />);
 });
 
+// 今の目標に近づくマスの光
+const TargetLayer = memo(function TargetLayer({ map, targets }) {
+  if (!targets?.length) return null;
+  return (
+    <g className="targets">
+      {targets.map(({ x, y }) => {
+        const c = map[y][x];
+        const [cx, cy] = topOf(x, y, c.discovered ? c.elevation : 0);
+        return <polygon key={`${x}-${y}`} className="target" points={diamond(cx, cy + (c.discovered ? 0 : 4), 0.86)} />;
+      })}
+    </g>
+  );
+});
+
 // 押したところのマス
 function cellFrom(el) {
   const g = el?.closest?.('[data-x]');
@@ -241,7 +255,7 @@ function cellsBetween(a, b) {
 const RANGE = { explore: 1, rain: 2 };
 
 // 地図の表示と、なぞって置く・ドラッグで動かす・拡大縮小を受け持つ（状態と計算は game.js）
-export function GridMap({ map, activeTool, canApply, onApply, onTap }) {
+export function GridMap({ map, activeTool, targets, canApply, onApply, onTap }) {
   const wrapperRef = useRef(null);
   const [view, setView] = useState({ x: 0, y: 0, zoom: 1 });
   const [hover, setHover] = useState(null);
@@ -426,6 +440,7 @@ export function GridMap({ map, activeTool, canApply, onApply, onTap }) {
       <div className="map-pan" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
         <svg className="map-svg" width={VIEW.w} height={VIEW.h} viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`}>
           <MapLayer map={map} />
+          <TargetLayer map={map} targets={targets} />
           <g className="marks">{marks}</g>
         </svg>
       </div>

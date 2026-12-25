@@ -410,12 +410,36 @@ const counter = (pred, target) => ({ check: g => count(g, pred) >= target, progr
 const rate = target => ({ check: g => popPerSec(g) >= target, progress: g => [Math.min(target, Math.floor(popPerSec(g))), target] });
 const era = index => ({ check: g => g.eraIndex >= index });
 
+// 目標の手がかり: 使う道具と、置くと目標に近づくマス
+const canBuild = c => c.discovered && !c.facility && c.terrain === 'grass';
+// 水が流れ込めるマス（水のある送り手の隣で、同じ高さか低い所）
+const wetSide = map => map.flat().filter(c => canBuild(c) && neighborsOf(map, c.x, c.y).some(s =>
+  s.discovered && (isWater(s) || (SENDERS.includes(s.facility) && s.waterLevel > 0)) && c.elevation <= flowHeight(s)));
+const pipeTo = { tool: 'channel', cells: g => wetSide(g.map) };
+const cityAt = { tool: 'city', cells: g => wetSide(g.map) };
+const frontier = { tool: null, cells: g => g.map.flat().filter(c => !c.discovered && neighborsOf(g.map, c.x, c.y).some(n => n.discovered)) };
+const cityByForest = {
+  tool: 'city',
+  cells: g => {
+    const near = g.map.flat().filter(c => canBuild(c) && nextToForest(g.map, c));
+    const wet = new Set(wetSide(g.map));
+    const both = near.filter(c => wet.has(c));
+    return both.length ? both : near;
+  },
+};
+
+export function goalHint(game) {
+  const hint = GOALS[game.goalIndex]?.hint;
+  if (!hint) return { tool: null, cells: [] };
+  return { tool: hint.tool, cells: hint.cells(game).map(c => ({ x: c.x, y: c.y })) };
+}
+
 export const GOALS = [
-  { label: '水路で水源から水を引く', reward: 30, ...counter(c => c.facility === 'channel' && c.waterLevel > 0, 1) },
-  { label: '都市に水を届ける', reward: 50, ...counter(c => c.facility === 'city' && c.fed, 1) },
-  { label: '霧のマスを開拓する', reward: 30, ...counter(() => true, 37) },
-  { label: '森の隣に都市を建てる', reward: 80, check: g => g.map.flat().some(c => c.discovered && c.facility === 'city' && nextToForest(g.map, c)) },
-  { label: '3 つの都市に水を届ける', reward: 150, ...counter(c => c.facility === 'city' && c.fed, 3) },
+  { label: '水路で水源から水を引く', reward: 30, hint: pipeTo, ...counter(c => c.facility === 'channel' && c.waterLevel > 0, 1) },
+  { label: '都市に水を届ける', reward: 50, hint: cityAt, ...counter(c => c.facility === 'city' && c.fed, 1) },
+  { label: '霧のマスを開拓する', reward: 30, hint: frontier, ...counter(() => true, 37) },
+  { label: '森の隣に都市を建てる', reward: 80, hint: cityByForest, check: g => g.map.flat().some(c => c.discovered && c.facility === 'city' && nextToForest(g.map, c)) },
+  { label: '3 つの都市に水を届ける', reward: 150, hint: cityAt, ...counter(c => c.facility === 'city' && c.fed, 3) },
   { label: '人口を毎秒 5 人増やす', reward: 200, ...rate(5) },
   { label: '第二紀に進む', reward: 300, ...era(1) },
   { label: '大都市を育てる', reward: 500, ...counter(c => c.facility === 'city' && c.big, 1) },

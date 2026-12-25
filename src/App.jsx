@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import './App.css';
 import { GridMap } from './components/GridMap';
 import { Icon } from './icons.jsx';
 import {
   DISCOVER_COST, ERAS, GOALS, TICK_MS, TOOLS,
-  advance, blockReason, canClick, gameReducer, popPerSec, visibleTools,
+  advance, blockReason, canClick, gameReducer, goalHint, popPerSec, visibleTools,
 } from './game.js';
 import { clearSave, loadGame, saveGame } from './save.js';
 import { applyAppearance, loadAppearance, saveAppearance } from './appearance.js';
@@ -181,6 +181,8 @@ function App() {
   const activeTool = TOOLS.find(t => t.id === game.activeTool);
   const goal = GOALS[game.goalIndex];
   const goalProgress = goal?.progress?.(game);
+  const hint = useMemo(() => goalHint(game), [game]);
+  const hintOnMap = hint.tool === null || hint.tool === game.activeTool;
 
   const evolve = () => {
     if (!canEvolve) return;
@@ -207,7 +209,7 @@ function App() {
 
   return (
     <div className="app" ref={appRef}>
-      <GridMap map={game.map} activeTool={game.activeTool} canApply={canApply} onApply={apply} onTap={tap} />
+      <GridMap map={game.map} activeTool={game.activeTool} targets={hintOnMap ? hint.cells : null} canApply={canApply} onApply={apply} onTap={tap} />
 
       <header className="hud-top">
         <EraRing eraIndex={game.eraIndex} progress={progress} ready={canEvolve} onEvolve={evolve} />
@@ -233,7 +235,11 @@ function App() {
             )}
           </div>
           {goal && (
-            <div className="card goal-card glass">
+            <button
+              type="button"
+              className="card goal-card glass"
+              onClick={() => hint.tool && dispatch({ type: 'selectTool', tool: hint.tool })}
+            >
               <Icon name="goal" />
               <span className="goal-text">{goal.label}</span>
               {goalProgress && (
@@ -242,7 +248,7 @@ function App() {
                 </span>
               )}
               <span className="goal-reward">+{goal.reward.toLocaleString()} 人</span>
-            </div>
+            </button>
           )}
         </div>
         <div className="hud-right">
@@ -266,7 +272,7 @@ function App() {
             <button
               type="button"
               key={tool.id}
-              className={`tool${game.activeTool === tool.id ? ' active' : ''}${tool.cost > population ? ' short' : ''}`}
+              className={`tool${game.activeTool === tool.id ? ' active' : ''}${tool.cost > population ? ' short' : ''}${hint.tool === tool.id && !hintOnMap ? ' goal-tool' : ''}`}
               aria-pressed={game.activeTool === tool.id}
               onClick={() => dispatch({ type: 'selectTool', tool: tool.id })}
             >

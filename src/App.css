@@ -133,8 +133,11 @@
 }
 
 .goal-card {
+  font: inherit;
   font-size: 0.8rem;
   padding: 6px 14px;
+  text-align: left;
+  cursor: pointer;
 }
 
 .goal-card .icon {
@@ -380,6 +383,17 @@
   opacity: 0.85;
 }
 
+/* 今の目標で使う道具 */
+.tool.goal-tool {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  animation: goal-tool 1.4s ease-in-out infinite;
+}
+
+@keyframes goal-tool {
+  0%, 100% { background: none; }
+  50% { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+}
+
 /* お知らせ（ダイアログより手前に出るポップオーバー） */
 .toast {
   inset: auto;
@@ -513,7 +527,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .evolve-btn,
-  .era-ring.ready {
+  .era-ring.ready,
+  .tool.goal-tool {
     animation: none;
   }
 }

@@ -216,6 +216,25 @@
 .mark.ok { stroke: var(--mark-ok); }
 .mark.ng { stroke: var(--mark-ng); fill: rgba(217, 71, 43, 0.12); }
 
+/* 今の目標に近づくマス */
+.targets {
+  pointer-events: none;
+}
+
+.target {
+  fill: var(--accent);
+  fill-opacity: 0.3;
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  animation: target 1.4s ease-in-out infinite;
+}
+
+@keyframes target {
+  0%, 100% { fill-opacity: 0.15; stroke-opacity: 0.5; }
+  50% { fill-opacity: 0.45; stroke-opacity: 1; }
+}
+
 /* 拡大・縮小・中央に戻す */
 .map-controls {
   position: absolute;
@@ -246,7 +265,8 @@
   .wave,
   .flow,
   .ripple,
-  .drops {
+  .drops,
+  .target {
     animation: none;
   }
 }
