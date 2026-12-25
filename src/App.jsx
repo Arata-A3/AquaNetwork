@@ -27,8 +27,8 @@ const setNumberStyle = n => {
 };
 const UNITS = [[1e12, '兆'], [1e8, '億'], [1e4, '万']];
 const short = (n, from = 1e8) => {
+  if (numberStyle.notation === 'sci') return n < Math.min(from, 1e5) ? fmt(n) : n.toExponential(2).replace('e+', 'e');
   if (n < from) return fmt(n);
-  if (numberStyle.notation === 'sci') return n.toExponential(2).replace('e+', 'e');
   const [v, u] = UNITS.find(([v]) => n >= v);
   const x = n / v;
   return `${x < 100 ? x.toFixed(x < 10 ? 2 : 1) : fmt(x)}${u}`;
@@ -319,7 +319,7 @@ function App() {
     const before = gameRef.current;
     dispatch({ type: 'newland' });
     researchRef.current?.close();
-    setNotice({ icon: 'newland', title: '新天地へ', text: `知恵 ${before.legacy + gain}（人口の増え方 ×${legacyMultiplier(before.legacy + gain).toFixed(1)}）` });
+    setNotice({ icon: 'newland', title: '新天地へ', text: `知恵 ${before.legacy + gain}・人口の増え方 ×${legacyMultiplier(before.legacy + gain).toFixed(1)}` });
   };
 
   const evolve = () => {
@@ -528,7 +528,7 @@ function App() {
           </h3>
           <button type="button" className="plain-btn newland-btn" disabled={gain <= 0} onClick={moveToNewLand}>
             <Icon name="newland" />
-            {eraId >= NEWLAND_ERA ? `新天地へ移る（知恵 +${gain}）` : `${ERAS.find(e => e.id === NEWLAND_ERA).label}から`}
+            {eraId >= NEWLAND_ERA ? `知恵 +${gain} で新天地へ移る` : `${ERAS.find(e => e.id === NEWLAND_ERA).label}から`}
           </button>
         </section>
       </dialog>

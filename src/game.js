@@ -355,7 +355,7 @@ export function blockReason(game, x, y) {
   if (tool.id === 'upgrade') {
     if (cell.facility !== 'city') return '都市を押すと強化できます';
     if (cell.level >= MAX_CITY_LEVEL) return 'これ以上は強化できません';
-    return `資金が足りません（強化に ${upgradeCost(game, cell.level).toLocaleString()}）`;
+    return `強化に資金 ${upgradeCost(game, cell.level).toLocaleString()} が要ります`;
   }
   if (short(toolCost(game, tool))) return '資金が足りません';
   if (isWater(cell)) return '水の上には置けません';
