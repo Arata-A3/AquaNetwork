@@ -33,3 +33,24 @@ export function applyAppearance(appearance) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta && color) meta.setAttribute('content', color);
 }
+
+// 大きな数の表記（科学的表記 / 万・億）
+const NOTATIONS = ['sci', 'jp'];
+
+export function loadNotation() {
+  try {
+    const n = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}').notation;
+    return NOTATIONS.includes(n) ? n : 'sci';
+  } catch {
+    return 'sci';
+  }
+}
+
+export function saveNotation(notation) {
+  try {
+    const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...s, notation }));
+  } catch {
+    // 保存できなくても今の画面には当てる
+  }
+}

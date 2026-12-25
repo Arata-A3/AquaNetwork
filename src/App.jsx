@@ -8,7 +8,7 @@ import {
   researchCost, toolCost, upgradeCost, visibleTools,
 } from './game.js';
 import { clearSave, exportCode, importCode, loadBackupFromDb, loadGame, requestPersist, saveGame } from './save.js';
-import { applyAppearance, loadAppearance, saveAppearance } from './appearance.js';
+import { applyAppearance, loadAppearance, loadNotation, saveAppearance, saveNotation } from './appearance.js';
 
 const AUTOSAVE_MS = 10000;
 const AWAY_NOTICE_MS = 60 * 1000; // これより長く離れていたら、増えた人口をお知らせする
@@ -19,10 +19,16 @@ const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 const loaded = loadGame();
 const initialGame = loaded.awayMs >= AWAY_NOTICE_MS ? advance(loaded.game, loaded.awayMs / TICK_MS) : loaded.game;
 const fmt = n => Math.floor(n).toLocaleString();
-// 大きな数は万・億・兆で短くする（札からはみ出さないように）
+// 大きな数は科学的表記（1.23e7）か万・億・兆で短くする（札からはみ出さないように）
+const numberStyle = { notation: loadNotation() };
+const setNumberStyle = n => {
+  numberStyle.notation = n;
+  saveNotation(n);
+};
 const UNITS = [[1e12, '兆'], [1e8, '億'], [1e4, '万']];
 const short = (n, from = 1e8) => {
   if (n < from) return fmt(n);
+  if (numberStyle.notation === 'sci') return n.toExponential(2).replace('e+', 'e');
   const [v, u] = UNITS.find(([v]) => n >= v);
   const x = n / v;
   return `${x < 100 ? x.toFixed(x < 10 ? 2 : 1) : fmt(x)}${u}`;
@@ -74,6 +80,7 @@ function App() {
   const [game, dispatch] = useReducer(gameReducer, initialGame);
   const [notice, setNotice] = useState(initialNotice);
   const [appearance, setAppearance] = useState(loadAppearance);
+  const [notation, setNotation] = useState(numberStyle.notation);
   const versionRef = useRef(null);
   const toastRef = useRef(null);
   const settingsRef = useRef(null);
@@ -179,6 +186,11 @@ function App() {
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, [appearance]);
+
+  const chooseNotation = n => {
+    setNumberStyle(n);
+    setNotation(n);
+  };
 
   const chooseAppearance = a => {
     setAppearance(a);
@@ -544,6 +556,19 @@ function App() {
             ].map(([id, icon, label]) => (
               <button type="button" key={id} aria-pressed={appearance === id} onClick={() => chooseAppearance(id)}>
                 <Icon name={icon} />
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+        <section>
+          <h3>大きな数</h3>
+          <div className="seg">
+            {[
+              ['sci', '1.23e7'],
+              ['jp', '1230万'],
+            ].map(([id, label]) => (
+              <button type="button" key={id} aria-pressed={notation === id} onClick={() => chooseNotation(id)}>
                 {label}
               </button>
             ))}
