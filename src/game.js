@@ -428,6 +428,32 @@ const cityByForest = {
   },
 };
 
+// 水の来ていない都市へ水路を伸ばせるマス
+const toDryCity = {
+  tool: 'channel',
+  cells: g => wetSide(g.map).filter(c => neighborsOf(g.map, c.x, c.y).some(n => n.discovered && n.facility === 'city' && !n.fed)),
+};
+// 水道橋を置くと、隣の高い水を橋の上で受けられるマス
+const bridgeAt = {
+  tool: 'aqueduct',
+  cells: g => g.map.flat().filter(c => {
+    if (!canBuild(c)) return false;
+    const around = neighborsOf(g.map, c.x, c.y).filter(n => n.discovered && n.facility !== 'rock');
+    const top = Math.max(c.elevation, ...around.map(flowHeight));
+    return top > c.elevation && around.some(s =>
+      flowHeight(s) === top && (isWater(s) || (SENDERS.includes(s.facility) && s.waterLevel > 0)));
+  }),
+};
+const pumpAt = { tool: 'pump', cells: g => g.map.flat().filter(c => canBuild(c) && neighborsOf(g.map, c.x, c.y).some(n => n.discovered && isWater(n))) };
+// 周りに都市があるマス
+const rainAt = {
+  tool: 'rain',
+  cells: g => {
+    const cities = g.map.flat().filter(t => t.discovered && t.facility === 'city');
+    return g.map.flat().filter(c => canBuild(c) && cities.some(t => Math.abs(t.x - c.x) <= RAIN_RADIUS && Math.abs(t.y - c.y) <= RAIN_RADIUS));
+  },
+};
+
 export function goalHint(game) {
   const hint = GOALS[game.goalIndex]?.hint;
   if (!hint) return { tool: null, cells: [] };
@@ -440,17 +466,17 @@ export const GOALS = [
   { label: '霧のマスを開拓する', reward: 30, hint: frontier, ...counter(() => true, 37) },
   { label: '森の隣に都市を建てる', reward: 80, hint: cityByForest, check: g => g.map.flat().some(c => c.discovered && c.facility === 'city' && nextToForest(g.map, c)) },
   { label: '3 つの都市に水を届ける', reward: 150, hint: cityAt, ...counter(c => c.facility === 'city' && c.fed, 3) },
-  { label: '人口を毎秒 5 人増やす', reward: 200, ...rate(5) },
+  { label: '人口を毎秒 5 人増やす', reward: 200, hint: cityAt, ...rate(5) },
   { label: '第二紀に進む', reward: 300, ...era(1) },
-  { label: '大都市を育てる', reward: 500, ...counter(c => c.facility === 'city' && c.big, 1) },
-  { label: '水道橋で谷の向こうへ水を渡す', reward: 500, ...counter(c => c.facility === 'aqueduct' && c.deck > c.elevation && c.waterLevel > 0, 1) },
-  { label: '人口を毎秒 50 人増やす', reward: 2000, ...rate(50) },
+  { label: '大都市を育てる', reward: 500, hint: toDryCity, ...counter(c => c.facility === 'city' && c.big, 1) },
+  { label: '水道橋で谷の向こうへ水を渡す', reward: 500, hint: bridgeAt, ...counter(c => c.facility === 'aqueduct' && c.deck > c.elevation && c.waterLevel > 0, 1) },
+  { label: '人口を毎秒 50 人増やす', reward: 2000, hint: cityAt, ...rate(50) },
   { label: '第三紀に進む', reward: 3000, ...era(2) },
-  { label: 'ポンプで湖か川から水をくむ', reward: 3000, check: g => g.map.flat().some(c => c.facility === 'pump' && c.waterLevel > 0 && neighborsOf(g.map, c.x, c.y).some(n => n.discovered && isWater(n))) },
-  { label: '10 の都市に水を届ける', reward: 5000, ...counter(c => c.facility === 'city' && c.fed, 10) },
+  { label: 'ポンプで湖か川から水をくむ', reward: 3000, hint: pumpAt, check: g => g.map.flat().some(c => c.facility === 'pump' && c.waterLevel > 0 && neighborsOf(g.map, c.x, c.y).some(n => n.discovered && isWater(n))) },
+  { label: '10 の都市に水を届ける', reward: 5000, hint: cityAt, ...counter(c => c.facility === 'city' && c.fed, 10) },
   { label: '第四紀に進む', reward: 30000, ...era(3) },
-  { label: '降雨装置で雨を降らせる', reward: 20000, ...counter(c => c.facility === 'rain', 1) },
-  { label: '人口を毎秒 500 人増やす', reward: 100000, ...rate(500) },
+  { label: '降雨装置で雨を降らせる', reward: 20000, hint: rainAt, ...counter(c => c.facility === 'rain', 1) },
+  { label: '人口を毎秒 500 人増やす', reward: 100000, hint: cityAt, ...rate(500) },
 ];
 
 // 今の目標を達成していたら報酬を渡して次へ（1 回に 1 つずつ）

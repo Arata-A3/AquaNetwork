@@ -1,7 +1,7 @@
 // ゲームの計算のテスト（node --test tests/）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GOALS, GROW_TICKS, MAP_SIZE, advance, blockReason, canClick, gameReducer, makeDefaultGame } from '../src/game.js';
+import { GOALS, GROW_TICKS, MAP_SIZE, advance, blockReason, canClick, gameReducer, goalHint, makeDefaultGame } from '../src/game.js';
 
 // 全部開拓済み・標高 0・何も置いていない地図から始める（eraIndex: 0 = 第一紀）
 function blank(eraIndex = 3, population = 1e6) {
@@ -188,4 +188,43 @@ test('新しい地図には川と湖と森があり、最初の開拓地に水�
       assert.equal(c.facility, null);
     }
   }
+});
+
+// 目標の手がかり: 光るマスに道具を置くと、目標に近づく
+const goalAt = label => GOALS.findIndex(gl => gl.label === label);
+const has = (h, x, y) => h.cells.some(c => c.x === x && c.y === y);
+
+test('最初の目標は水源の隣の低いマスに水路を光らせる', () => {
+  const g = { ...blank(0), goalIndex: 0 };
+  put(g, 5, 5, 'source', 2, { waterLevel: 10 });
+  put(g, 6, 5, null, 3); // 高い所には流れない
+  const h = goalHint(g);
+  assert.equal(h.tool, 'channel');
+  assert.ok(has(h, 4, 5) && has(h, 5, 4));
+  assert.ok(!has(h, 6, 5));
+  assert.ok(!has(h, 8, 8));
+});
+
+test('水道橋の目標は、隣の高い水を受けられる谷のマスを光らせる', () => {
+  let g = { ...blank(1), goalIndex: goalAt('水道橋で谷の向こうへ水を渡す') };
+  put(g, 1, 5, 'source', 3, { waterLevel: 10 });
+  const h = goalHint(g);
+  assert.equal(h.tool, 'aqueduct');
+  assert.ok(has(h, 2, 5));
+  g = run(click(g, 'aqueduct', 2, 5), 5);
+  assert.equal(g.goalIndex, goalAt('水道橋で谷の向こうへ水を渡す') + 1);
+});
+
+test('大都市の目標は、水の来ていない都市へ伸ばせるマスを光らせる', () => {
+  const g = { ...blank(1), goalIndex: goalAt('大都市を育てる') };
+  put(g, 1, 1, 'source', 0, { waterLevel: 10 });
+  put(g, 3, 1, 'city', 0, { fed: false });
+  const h = goalHint(g);
+  assert.equal(h.tool, 'channel');
+  assert.deepEqual(h.cells, [{ x: 2, y: 1 }]);
+});
+
+test('時代の目標には光るマスがない', () => {
+  const g = { ...blank(0), goalIndex: goalAt('第二紀に進む') };
+  assert.deepEqual(goalHint(g), { tool: null, cells: [] });
 });

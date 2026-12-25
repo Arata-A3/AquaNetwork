@@ -99,7 +99,8 @@ function Facility({ cell, cx, cy, links }) {
       );
     case 'city':
       return (
-        <g className={`city${cell.fed ? '' : ' dry'}`}>
+        <g>
+          <g className={`city${cell.fed ? '' : ' dry'}`}>
           {cell.big ? (
             <>
               <Box x={cx + 3} y={cy - 2} hw={9} h={26} cls="tower" />
@@ -113,6 +114,12 @@ function Facility({ cell, cx, cy, links }) {
               <Box x={cx - 11} y={cy} hw={7} h={7} roof={6} cls="house" />
               <Box x={cx} y={cy + 6} hw={8} h={7} roof={6} cls="house" />
             </>
+          )}
+          </g>
+          {!cell.fed && (
+            <g className="thirsty" transform={`translate(${cx},${cy - (cell.big ? 40 : 26)})`}>
+              <path d="M0,-9C3,-4 6,-1 6,3A6,6 0 0 1 -6,3C-6,-1 -3,-4 0,-9Z" />
+            </g>
           )}
         </g>
       );
@@ -183,13 +190,14 @@ function linksOf(map, cell) {
   });
 }
 
-const Cell = memo(function Cell({ cell, map, frontier }) {
+const Cell = memo(function Cell({ cell, map, frontier, target }) {
   const { x, y } = cell;
   if (!cell.discovered) {
     const [cx, cy] = topOf(x, y, 0);
     return (
       <g data-x={x} data-y={y} className={`cell fog${frontier ? ' frontier' : ''}`}>
         <polygon className="fog-top" points={diamond(cx, cy + 4)} />
+        {target && <polygon className="target" points={diamond(cx, cy + 4, 0.86)} />}
         {frontier && <path className="fog-plus" d={`M${cx - 4},${cy + 4}h8M${cx},${cy}v8`} />}
       </g>
     );
@@ -204,6 +212,7 @@ const Cell = memo(function Cell({ cell, map, frontier }) {
       <polygon className="side-l" points={pts([[cx - TW, cy], [cx, cy + TH], [cx, cy + TH + h], [cx - TW, cy + h]])} />
       <polygon className="side-r" points={pts([[cx + TW, cy], [cx, cy + TH], [cx, cy + TH + h], [cx + TW, cy + h]])} />
       <polygon className={topCls} points={diamond(cx, cy)} />
+      {target && <polygon className="target" points={diamond(cx, cy, 0.86)} />}
       {water && <path className="wave" d={`M${cx - 12},${cy}q6,-3 12,0t12,0`} />}
       {cell.terrain === 'forest' && <Trees cx={cx} cy={cy} />}
       {cell.facility && <Facility cell={cell} cx={cx} cy={cy} links={linksOf(map, cell)} />}
@@ -212,27 +221,17 @@ const Cell = memo(function Cell({ cell, map, frontier }) {
 });
 
 // 地図の全マス（奥から手前の順に描く）
-const MapLayer = memo(function MapLayer({ map }) {
+const MapLayer = memo(function MapLayer({ map, targets }) {
+  const marked = new Set((targets ?? []).map(t => `${t.x}-${t.y}`));
   const order = [];
   for (let s = 0; s <= (MAP_SIZE - 1) * 2; s++) {
     for (let x = Math.max(0, s - MAP_SIZE + 1); x <= Math.min(s, MAP_SIZE - 1); x++) order.push(map[s - x][x]);
   }
   const isFrontier = c => DIRS.some(([dx, dy]) => map[c.y + dy]?.[c.x + dx]?.discovered);
-  return order.map(c => <Cell key={`${c.x}-${c.y}`} cell={c} map={map} frontier={!c.discovered && isFrontier(c)} />);
-});
-
-// 今の目標に近づくマスの光
-const TargetLayer = memo(function TargetLayer({ map, targets }) {
-  if (!targets?.length) return null;
-  return (
-    <g className="targets">
-      {targets.map(({ x, y }) => {
-        const c = map[y][x];
-        const [cx, cy] = topOf(x, y, c.discovered ? c.elevation : 0);
-        return <polygon key={`${x}-${y}`} className="target" points={diamond(cx, cy + (c.discovered ? 0 : 4), 0.86)} />;
-      })}
-    </g>
-  );
+  return order.map(c => {
+    const key = `${c.x}-${c.y}`;
+    return <Cell key={key} cell={c} map={map} frontier={!c.discovered && isFrontier(c)} target={marked.has(key)} />;
+  });
 });
 
 // 押したところのマス
@@ -439,8 +438,7 @@ export function GridMap({ map, activeTool, targets, canApply, onApply, onTap }) 
     >
       <div className="map-pan" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
         <svg className="map-svg" width={VIEW.w} height={VIEW.h} viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`}>
-          <MapLayer map={map} />
-          <TargetLayer map={map} targets={targets} />
+          <MapLayer map={map} targets={targets} />
           <g className="marks">{marks}</g>
         </svg>
       </div>

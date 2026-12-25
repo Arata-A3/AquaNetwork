@@ -159,7 +159,23 @@
   stroke-width: 0.6;
 }
 
-/* 水が届いていない都市は色を落とす */
+/* 水が届いていない都市は色を落とし、上に空のしずくを出す */
+.thirsty path {
+  fill: var(--panel, #fff);
+  stroke: var(--mark-ng);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.thirsty {
+  animation: thirsty 1.2s ease-in-out infinite;
+}
+
+@keyframes thirsty {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
 .city.dry {
   filter: saturate(0.2) brightness(0.92);
   opacity: 0.8;
@@ -217,11 +233,8 @@
 .mark.ng { stroke: var(--mark-ng); fill: rgba(217, 71, 43, 0.12); }
 
 /* 今の目標に近づくマス */
-.targets {
-  pointer-events: none;
-}
-
 .target {
+  pointer-events: none;
   fill: var(--accent);
   fill-opacity: 0.3;
   stroke: #ffffff;
@@ -266,7 +279,8 @@
   .flow,
   .ripple,
   .drops,
-  .target {
+  .target,
+  .thirsty {
     animation: none;
   }
 }
