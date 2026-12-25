@@ -3,26 +3,38 @@ import './App.css';
 import { GridMap } from './components/GridMap';
 import { Icon } from './icons.jsx';
 import {
-  DISCOVER_COST, ERAS, GOALS, TICK_MS, TOOLS,
-  advance, blockReason, canClick, fundsPerSec, gameReducer, goalHint, popPerSec, visibleTools,
+  DISCOVER_COST, ERAS, GOALS, MAX_CITY_LEVEL, NEWLAND_ERA, RESEARCH, RESEARCH_ERA, TICK_MS, TOOLS,
+  advance, blockReason, canClick, fundsPerSec, gameReducer, goalHint, legacyGain, legacyMultiplier, popPerSec,
+  researchCost, toolCost, upgradeCost, visibleTools,
 } from './game.js';
 import { clearSave, exportCode, importCode, loadBackupFromDb, loadGame, requestPersist, saveGame } from './save.js';
 import { applyAppearance, loadAppearance, saveAppearance } from './appearance.js';
 
 const AUTOSAVE_MS = 10000;
 const AWAY_NOTICE_MS = 60 * 1000; // これより長く離れていたら、増えた人口をお知らせする
-const NUMERALS = ['I', 'II', 'III', 'IV'];
+const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 
 // 起動時に一度だけ読む（StrictMode で初期化が 2 回呼ばれても同じ結果にする）
 // 閉じていた間の分も進める
 const loaded = loadGame();
 const initialGame = loaded.awayMs >= AWAY_NOTICE_MS ? advance(loaded.game, loaded.awayMs / TICK_MS) : loaded.game;
+const fmt = n => Math.floor(n).toLocaleString();
+// 大きな数は万・億・兆で短くする（札からはみ出さないように）
+const UNITS = [[1e12, '兆'], [1e8, '億'], [1e4, '万']];
+const short = (n, from = 1e8) => {
+  if (n < from) return fmt(n);
+  const [v, u] = UNITS.find(([v]) => n >= v);
+  const x = n / v;
+  return `${x < 100 ? x.toFixed(x < 10 ? 2 : 1) : fmt(x)}${u}`;
+};
+// 1 秒あたりの増え方: 小さいときは小数 1 桁まで
+const rateText = n => (n < 100 ? n.toFixed(1) : short(n, 1e4));
 // 離れていた間に増えた分のお知らせ
 const awayNotice = (before, after) => {
   const pop = Math.floor(after.population - before.population);
   const funds = Math.floor(after.funds - before.funds);
   if (pop <= 0 && funds <= 0) return null;
-  return { icon: 'clock', title: 'おかえりなさい', text: `人口 +${pop.toLocaleString()} 人・資金 +${funds.toLocaleString()}` };
+  return { icon: 'clock', title: 'おかえりなさい', text: `人口 +${short(pop, 1e6)} 人・資金 +${short(funds, 1e6)}` };
 };
 const initialNotice = loaded.corrupted
   ? { text: 'セーブデータが壊れていたため、最初から始めました' }
@@ -30,7 +42,6 @@ const initialNotice = loaded.corrupted
     ? { icon: 'check', text: '予備のセーブから戻しました' }
     : awayNotice(loaded.game, initialGame);
 
-const fmt = n => Math.floor(n).toLocaleString();
 
 function EraRing({ eraIndex, progress, ready, onEvolve }) {
   const r = 21;
@@ -66,6 +77,7 @@ function App() {
   const versionRef = useRef(null);
   const toastRef = useRef(null);
   const settingsRef = useRef(null);
+  const researchRef = useRef(null);
   const dockRef = useRef(null);
   const appRef = useRef(null);
 
@@ -189,6 +201,38 @@ function App() {
     return () => ro.disconnect();
   }, []);
 
+  // 道具の列: 入りきらないときは端をぼかし、ホイールで横に送る。選んだ道具が見えるようにする
+  const toolbarRef = useRef(null);
+  const [toolEdge, setToolEdge] = useState({ left: false, right: false });
+  const updateToolEdge = useCallback(() => {
+    const el = toolbarRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 2;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setToolEdge(e => (e.left === left && e.right === right ? e : { left, right }));
+  }, []);
+  const toolCount = visibleTools(game).length;
+  useLayoutEffect(() => {
+    const el = toolbarRef.current;
+    if (!el) return;
+    updateToolEdge();
+    const ro = new ResizeObserver(updateToolEdge);
+    ro.observe(el);
+    const onWheel = e => {
+      if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener('wheel', onWheel);
+    };
+  }, [updateToolEdge, toolCount]);
+  useEffect(() => {
+    toolbarRef.current?.querySelector('.tool.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }, [game.activeTool]);
+
   const resetGame = async () => {
     if (!window.confirm('最初からやり直しますか？ 今の進み具合と予備は消え、元に戻せません')) return;
     await clearSave();
@@ -247,6 +291,25 @@ function App() {
   const hint = useMemo(() => goalHint(game), [game]);
   const hintOnMap = hint.tool === null || hint.tool === game.activeTool;
 
+  const eraId = currentEra.id;
+  const showResearch = eraId >= RESEARCH_ERA || game.legacy > 0;
+  const gain = legacyGain(game);
+  // 強化の道具を持っているときは、いちばん安い強化の値段を出す
+  const cheapestUpgrade = useMemo(() => {
+    if (game.activeTool !== 'upgrade') return null;
+    const levels = game.map.flat().filter(c => c.discovered && c.facility === 'city' && c.level < MAX_CITY_LEVEL).map(c => c.level);
+    return levels.length ? upgradeCost(game, Math.min(...levels)) : null;
+  }, [game]);
+
+  const moveToNewLand = () => {
+    if (gain <= 0) return;
+    if (!window.confirm(`新天地へ移りますか？ 地図・人口・資金・時代・研究は最初からになり、知恵 +${gain} を持っていきます`)) return;
+    const before = gameRef.current;
+    dispatch({ type: 'newland' });
+    researchRef.current?.close();
+    setNotice({ icon: 'newland', title: '新天地へ', text: `知恵 ${before.legacy + gain}（人口の増え方 ×${legacyMultiplier(before.legacy + gain).toFixed(1)}）` });
+  };
+
   const evolve = () => {
     if (!canEvolve) return;
     dispatch({ type: 'evolve' });
@@ -279,14 +342,14 @@ function App() {
         <div className="hud-cards">
           <div className="card pop-card glass">
             <Icon name="people" />
-            <span className="pop-num">{population.toLocaleString()}</span>
+            <span className="pop-num">{short(population, 1e7)}</span>
             <span className="pop-unit">人</span>
-            <span className="pop-rate">+{popPerSec(game).toFixed(1)} 人/秒</span>
+            <span className="pop-rate">+{rateText(popPerSec(game))} 人/秒</span>
           </div>
           <div className="card pop-card funds-card glass">
             <Icon name="coin" />
-            <span className="pop-num">{funds.toLocaleString()}</span>
-            <span className="pop-rate">+{fundsPerSec(game).toFixed(1)} /秒</span>
+            <span className="pop-num">{short(funds)}</span>
+            <span className="pop-rate">+{rateText(fundsPerSec(game))} /秒</span>
           </div>
           <div className="card era-card glass">
             <span className="era-name">
@@ -309,17 +372,18 @@ function App() {
               onClick={() => {
                 if (hint.tool) dispatch({ type: 'selectTool', tool: hint.tool });
                 else if (goal.era) evolve();
+                else if (goal.research) researchRef.current?.showModal();
               }}
             >
               <Icon name="goal" />
               <span className="goal-text">{goal.label}</span>
               {goalProgress && (
                 <span className="goal-progress">
-                  {goalProgress[0].toLocaleString()}/{goalProgress[1].toLocaleString()}
+                  {short(goalProgress[0], 1e4)}/{short(goalProgress[1], 1e4)}
                 </span>
               )}
               <span className="goal-reward">
-                <Icon name="coin" /> +{goal.reward.toLocaleString()}
+                <Icon name="coin" /> +{short(goal.reward, 1e6)}
               </span>
             </button>
           )}
@@ -328,6 +392,16 @@ function App() {
           <button type="button" className="icon-btn glass" aria-label="設定" onClick={() => settingsRef.current?.showModal()}>
             <Icon name="settings" />
           </button>
+          {showResearch && (
+            <button
+              type="button"
+              className={`icon-btn glass${goal?.research ? ' goal-tool' : ''}`}
+              aria-label="研究"
+              onClick={() => researchRef.current?.showModal()}
+            >
+              <Icon name="research" />
+            </button>
+          )}
           <button type="button" className="version" ref={versionRef}>
             v{__APP_VERSION__}
           </button>
@@ -338,24 +412,35 @@ function App() {
         <div className="hint glass">
           {activeTool && <b>{activeTool.label}</b>}
           <span className="hint-desc">{activeTool?.desc}</span>
-          <span className="hint-chip">
-            霧の開拓 <Icon name="coin" /> {DISCOVER_COST}
-          </span>
+          {game.activeTool === 'upgrade' ? (
+            cheapestUpgrade !== null && (
+              <span className="hint-chip">
+                強化 <Icon name="coin" /> {short(cheapestUpgrade, 1e6)}〜
+              </span>
+            )
+          ) : (
+            <span className="hint-chip">
+              霧の開拓 <Icon name="coin" /> {DISCOVER_COST}
+            </span>
+          )}
         </div>
-        <div className="toolbar glass">
-          {visibleTools(game).map(tool => (
+        <div className={`toolbar glass${toolEdge.left ? ' more-left' : ''}${toolEdge.right ? ' more-right' : ''}`} ref={toolbarRef} onScroll={updateToolEdge}>
+          {visibleTools(game).map(tool => {
+            const cost = toolCost(game, tool);
+            return (
             <button
               type="button"
               key={tool.id}
-              className={`tool${game.activeTool === tool.id ? ' active' : ''}${tool.cost > funds ? ' short' : ''}${hint.tool === tool.id && !hintOnMap ? ' goal-tool' : ''}`}
+              className={`tool${game.activeTool === tool.id ? ' active' : ''}${cost > funds ? ' short' : ''}${hint.tool === tool.id && !hintOnMap ? ' goal-tool' : ''}`}
               aria-pressed={game.activeTool === tool.id}
               onClick={() => dispatch({ type: 'selectTool', tool: tool.id })}
             >
               <Icon name={tool.id} />
               <span className="tool-label">{tool.label}</span>
-              <span className="tool-cost">{tool.cost ? tool.cost.toLocaleString() : ''}</span>
+              <span className="tool-cost">{cost ? cost.toLocaleString() : ''}</span>
             </button>
-          ))}
+            );
+          })}
         </div>
       </footer>
 
@@ -375,6 +460,66 @@ function App() {
           </>
         )}
       </div>
+
+      <dialog
+        ref={researchRef}
+        className="settings"
+        onClick={e => {
+          if (e.target === e.currentTarget) e.currentTarget.close();
+        }}
+      >
+        <div className="settings-head">
+          <h2>研究</h2>
+          <button type="button" className="icon-btn" aria-label="閉じる" onClick={() => researchRef.current?.close()}>
+            <Icon name="close" />
+          </button>
+        </div>
+        <section>
+          {eraId >= RESEARCH_ERA ? (
+            <ul className="research-list">
+              {RESEARCH.map(r => {
+                const lv = game.research[r.id];
+                const cost = researchCost(r, lv);
+                const done = lv >= r.max;
+                return (
+                  <li key={r.id} className="research-row">
+                    <span className="research-name">
+                      <b>{r.label}</b>
+                      <span className="research-lv">
+                        {lv}/{r.max}
+                      </span>
+                      <small>{r.desc}</small>
+                    </span>
+                    <button
+                      type="button"
+                      className="plain-btn"
+                      disabled={done || cost > funds}
+                      onClick={() => dispatch({ type: 'research', id: r.id })}
+                    >
+                      {done ? '最大' : (
+                        <>
+                          <Icon name="coin" /> {cost.toLocaleString()}
+                        </>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="research-locked">{ERAS.find(e => e.id === RESEARCH_ERA).label}から</p>
+          )}
+        </section>
+        <section>
+          <h3>
+            新天地 <span className="research-lv">知恵 {game.legacy}・人口 ×{legacyMultiplier(game.legacy).toFixed(1)}</span>
+          </h3>
+          <button type="button" className="plain-btn newland-btn" disabled={gain <= 0} onClick={moveToNewLand}>
+            <Icon name="newland" />
+            {eraId >= NEWLAND_ERA ? `新天地へ移る（知恵 +${gain}）` : `${ERAS.find(e => e.id === NEWLAND_ERA).label}から`}
+          </button>
+        </section>
+      </dialog>
 
       <dialog
         ref={settingsRef}

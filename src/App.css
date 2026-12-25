@@ -335,7 +335,21 @@
   border-radius: 22px;
   overflow-x: auto;
   scrollbar-width: none;
-  max-width: min(100%, 900px);
+  max-width: min(100%, 1200px);
+  --fade: 28px;
+}
+
+/* 入りきらない側の端をぼかす */
+.toolbar.more-left {
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade));
+}
+
+.toolbar.more-right {
+  mask-image: linear-gradient(to left, transparent, #000 var(--fade));
+}
+
+.toolbar.more-left.more-right {
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
 }
 
 .toolbar::-webkit-scrollbar {
@@ -654,6 +668,17 @@
   }
 }
 
+/* とても狭い画面: 札の数字を少し小さくして、増え方がはみ出さないようにする */
+@media (max-width: 380px) {
+  .pop-num {
+    font-size: 1.1rem;
+  }
+
+  .pop-rate {
+    font-size: 0.72rem;
+  }
+}
+
 /* スマホ横向き（高さが低い）: 上の札を横に並べ、説明を隠す */
 @media (max-height: 520px) and (orientation: landscape) {
   .hud-cards {
@@ -682,4 +707,60 @@
   .toast {
     top: 70px;
   }
+}
+
+/* 研究 */
+.research-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.research-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.research-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  min-width: 0;
+}
+
+.research-name small {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.research-lv {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.research-row .plain-btn {
+  flex-shrink: 0;
+  min-width: 96px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.research-locked {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.icon-btn.goal-tool {
+  box-shadow: inset 0 0 0 2px var(--accent), var(--shadow);
+  color: var(--accent);
 }

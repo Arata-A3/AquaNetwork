@@ -1,13 +1,16 @@
 // セーブ。localStorage（主）と IndexedDB（副）に同じものを書き、予備も残す。このゲーム専用のキーだけを使う
-import { ERAS, FACILITIES, GOALS, GROW_TICKS, MAP_SIZE, MAX_ELEVATION, TERRAINS, TOOLS, makeDefaultGame } from './game.js';
+import {
+  ERAS, FACILITIES, GOALS, GOALS_ADDED, GOALS_ADDED_AT, GROW_TICKS, MAP_SIZE, MAX_CITY_LEVEL, MAX_ELEVATION, RESEARCH, TERRAINS, TOOLS,
+  capacity, makeDefaultGame,
+} from './game.js';
 
 export const SAVE_KEY = 'aquanetwork_save';
 const CORRUPTED_KEY = SAVE_KEY + '_corrupted';
 const BACKUP_KEY = SAVE_KEY + '_backup'; // 一定時間ごとの予備（新しい順）
 const BEFORE_UPDATE_KEY = SAVE_KEY + '_before_update'; // 版が上がる前のセーブ
 const ALL_KEYS = [SAVE_KEY, CORRUPTED_KEY, BACKUP_KEY, BEFORE_UPDATE_KEY];
-// 2: 水道橋の高さ・都市の育ち具合 3: 地形・目標・保存した時刻 4: 資金を人口と分けた
-const SAVE_VERSION = 4;
+// 2: 水道橋の高さ・都市の育ち具合 3: 地形・目標・保存した時刻 4: 資金を人口と分けた 5: 強化・研究・知恵、目標を足した
+const SAVE_VERSION = 5;
 const BACKUP_EVERY_MS = 5 * 60 * 1000;
 const BACKUP_COUNT = 3;
 const CODE_PREFIX = 'AQUANET1:';
@@ -63,8 +66,11 @@ async function idbGet(key) {
 }
 
 const toJson = game => {
-  const { population, funds, eraIndex, activeTool, map, goalIndex } = game;
-  return JSON.stringify({ saveVersion: SAVE_VERSION, appVersion: APP_VERSION, population, funds, eraIndex, activeTool, map, goalIndex, savedAt: Date.now() });
+  const { population, funds, eraIndex, activeTool, map, goalIndex, research, legacy, runs } = game;
+  return JSON.stringify({
+    saveVersion: SAVE_VERSION, appVersion: APP_VERSION, population, funds, eraIndex, activeTool, map, goalIndex, research, legacy, runs,
+    savedAt: Date.now(),
+  });
 };
 
 const readBackups = () => {
@@ -109,7 +115,7 @@ function sanitizeMap(map) {
         y,
         elevation,
         terrain,
-        waterLevel: Math.min(facility === 'reservoir' ? 30 : 10, Math.max(0, num(c.waterLevel, 0))),
+        waterLevel: Math.min(capacity({ facility }), Math.max(0, num(c.waterLevel, 0))),
         facility,
         discovered: c.discovered === true,
         // 古いセーブには無い項目は初期値にする
@@ -117,6 +123,7 @@ function sanitizeMap(map) {
         growth: Math.min(GROW_TICKS, Math.max(0, Math.floor(num(c.growth, 0)))),
         big: facility === 'city' && c.big === true,
         fed: false,
+        level: facility === 'city' ? Math.min(MAX_CITY_LEVEL, Math.max(0, Math.floor(num(c.level, 0)))) : 0,
       };
     }));
   }
@@ -137,7 +144,13 @@ function parseSave(raw, now = Date.now()) {
   game.eraIndex = Math.min(ERAS.length - 1, Math.max(0, Math.floor(num(p.eraIndex, 0))));
   const tool = TOOLS.find(t => t.id === p.activeTool);
   if (tool && tool.reqEra <= ERAS[game.eraIndex].id) game.activeTool = tool.id;
-  game.goalIndex = Math.min(GOALS.length, Math.max(0, Math.floor(num(p.goalIndex, 0))));
+  let goalIndex = Math.max(0, Math.floor(num(p.goalIndex, 0)));
+  // v1.3 までのセーブ: 目標を足した位置より先にいたら、足した分だけ進める
+  if (num(p.saveVersion, 0) < 5 && goalIndex >= GOALS_ADDED_AT) goalIndex += GOALS_ADDED;
+  game.goalIndex = Math.min(GOALS.length, goalIndex);
+  for (const r of RESEARCH) game.research[r.id] = Math.min(r.max, Math.max(0, Math.floor(num(p.research?.[r.id], 0))));
+  game.legacy = Math.max(0, Math.floor(num(p.legacy, 0)));
+  game.runs = Math.max(0, Math.floor(num(p.runs, 0)));
   const savedAt = num(p.savedAt, now);
   return { game, awayMs: Math.max(0, now - savedAt), appVersion: p.appVersion };
 }

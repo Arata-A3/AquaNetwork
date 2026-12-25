@@ -1,7 +1,10 @@
 // ゲームの計算のテスト（node --test tests/）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FUNDS_PER_POP, GOALS, GROW_TICKS, MAP_SIZE, TICK_MS, advance, blockReason, canClick, gameReducer, goalHint, makeDefaultGame } from '../src/game.js';
+import {
+  FUNDS_PER_POP, GOALS, GROW_TICKS, MAP_SIZE, MAX_CITY_LEVEL, RESEARCH, TICK_MS, advance, blockReason, canClick, gameReducer, goalHint,
+  legacyGain, makeDefaultGame, researchCost, upgradeCost,
+} from '../src/game.js';
 
 // 全部開拓済み・標高 0・何も置いていない地図から始める（eraIndex: 0 = 第一紀）
 function blank(eraIndex = 3, funds = 1e6) {
@@ -261,4 +264,89 @@ test('長い時間をまとめて進めても、資金は 1 回ずつ流した�
 
 test('時代の目標には時代の印がある', () => {
   assert.ok(GOALS.filter(gl => gl.label.endsWith('紀に進む')).every(gl => gl.era));
+});
+
+// 水源の隣の都市が 10 回で増やす人口
+const cityGain = (g, extra = {}) => {
+  put(g, 1, 1, 'source', 4);
+  put(g, 2, 1, 'city', 0, extra);
+  const a = run(g, 5);
+  return run(a, 10).population - a.population;
+};
+
+test('強化した都市は 1 段ごとに増え方が 1.5 倍、値段は 4 倍になる', () => {
+  const base = cityGain(blank(0, 0));
+  assert.ok(Math.abs(cityGain(blank(0, 0), { level: 2 }) - base * 2.25) < 1e-9);
+  let g = blank(1, 1e6);
+  put(g, 2, 2, 'city', 0);
+  g = click(g, 'upgrade', 2, 2);
+  assert.equal(g.map[2][2].level, 1);
+  assert.equal(g.funds, 1e6 - upgradeCost(g, 0));
+  assert.equal(upgradeCost(g, 1), upgradeCost(g, 0) * 4);
+  // 都市でないマス・最大の都市は強化できない
+  assert.equal(click(g, 'upgrade', 3, 3).funds, g.funds);
+  put(g, 4, 4, 'city', 0, { level: MAX_CITY_LEVEL });
+  assert.equal(click(g, 'upgrade', 4, 4).map[4][4].level, MAX_CITY_LEVEL);
+  // 第一紀では使えない
+  assert.equal(click(blank(0), 'upgrade', 2, 2).activeTool, 'channel');
+});
+
+test('研究は第二紀から、資金を払って段階を上げる', () => {
+  const r = RESEARCH.find(t => t.id === 'cheap');
+  assert.equal(gameReducer(blank(0), { type: 'research', id: 'cheap' }).research.cheap, 0);
+  const g = gameReducer(blank(1, 1e6), { type: 'research', id: 'cheap' });
+  assert.equal(g.research.cheap, 1);
+  assert.equal(g.funds, 1e6 - researchCost(r, 0));
+  // 建設の工夫で費用が 10% 下がる
+  assert.equal(click(g, 'source', 5, 5).funds, g.funds - 90);
+  // 資金が足りなければ進まない
+  assert.equal(gameReducer(blank(1, 0), { type: 'research', id: 'cheap' }).research.cheap, 0);
+});
+
+test('交易で資金が多く入り、湧き水で水源の水が増える', () => {
+  const g = { ...blank(1, 0), population: 1000 };
+  const plain = run(g, 1).funds;
+  const traded = run({ ...g, research: { ...g.research, trade: 2 } }, 1).funds;
+  assert.ok(Math.abs(traded - plain * 1.5) < 1e-9);
+  const w = blank(1, 0);
+  put(w, 1, 1, 'source', 0, { waterLevel: 0 });
+  assert.equal(run(w, 1).map[1][1].waterLevel, 3);
+  assert.equal(run({ ...w, research: { ...w.research, spring: 2 } }, 1).map[1][1].waterLevel, 5);
+});
+
+test('淡水化プラントは高さに関係なく水を送る', () => {
+  const g = blank(4, 0);
+  put(g, 1, 1, 'plant', 0);
+  put(g, 2, 1, 'city', 3);
+  assert.ok(run(g, 5).population > 0);
+});
+
+test('送水塔は離れていても水を分け合う', () => {
+  const g = blank(5, 0);
+  put(g, 1, 1, 'source', 4);
+  put(g, 2, 1, 'hub', 0);
+  put(g, 15, 15, 'hub', 0);
+  put(g, 16, 15, 'city', 0);
+  const r = run(g, 30);
+  assert.ok(r.map[15][15].waterLevel > 0);
+  assert.ok(r.population > 0);
+});
+
+test('新天地へ移ると最初からになり、知恵で人口の増え方が上がる', () => {
+  assert.equal(legacyGain({ ...blank(2), population: 1e6 }), 0); // 第四紀より前はもらえない
+  const g = { ...blank(3, 5e6), population: 1e6, research: { ...blank(3).research, trade: 3 } };
+  assert.equal(legacyGain(g), 10);
+  const n = gameReducer(g, { type: 'newland' });
+  assert.equal(n.legacy, 10);
+  assert.equal(n.runs, 1);
+  assert.equal(n.population, 0);
+  assert.equal(n.funds, 150);
+  assert.equal(n.eraIndex, 0);
+  assert.equal(n.goalIndex, 0);
+  assert.equal(n.research.trade, 0);
+  const base = cityGain(blank(0, 0));
+  assert.ok(Math.abs(cityGain({ ...blank(0, 0), legacy: 10 }) - base * 2) < 1e-9);
+  // もらえる知恵が無ければ移れない
+  const early = blank(1);
+  assert.equal(gameReducer(early, { type: 'newland' }), early);
 });

@@ -114,6 +114,23 @@ test('セーブコードで書き出して読み込むと同じ状態に戻る',
   assert.throws(() => importCode('hello'));
 });
 
+test('強化・研究・知恵を保存し、前の版の目標の番号を直す', () => {
+  const g = makeDefaultGame();
+  g.map[10][11] = { ...g.map[10][11], facility: 'city', level: 3 };
+  g.research.trade = 2;
+  g.legacy = 7;
+  g.runs = 1;
+  const back = importCode(exportCode(g));
+  assert.equal(back.map[10][11].level, 3);
+  assert.equal(back.research.trade, 2);
+  assert.equal(back.legacy, 7);
+  assert.equal(back.runs, 1);
+  const old = JSON.stringify({ saveVersion: 4, population: 1, funds: 1, eraIndex: 2, goalIndex: 10, map: makeDefaultGame().map });
+  assert.equal(importCode(old).goalIndex, 12);
+  const early = JSON.stringify({ saveVersion: 4, population: 1, funds: 1, eraIndex: 0, goalIndex: 3, map: makeDefaultGame().map });
+  assert.equal(importCode(early).goalIndex, 3);
+});
+
 test('やり直しで主・予備・壊れた分を全部消す', async () => {
   saveGame(makeDefaultGame());
   store.set(SAVE_KEY + '_corrupted', 'x');

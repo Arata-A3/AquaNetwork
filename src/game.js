@@ -22,6 +22,35 @@ const FOREST_BONUS = 1.5; // 森の隣の都市の増え方
 const RAIN_RADIUS = 2; // 周り 5×5 マス
 const RAIN_AMOUNT = 0.5; // 1 回の流れで降らせる水
 
+// 第二紀から: 都市の強化。1 段ごとに人口の増え方が LEVEL_MULTIPLIER 倍、値段は 4 倍
+export const MAX_CITY_LEVEL = 10;
+const LEVEL_MULTIPLIER = 1.5;
+const UPGRADE_BASE = 500;
+
+// 第五紀: 淡水化プラント（水が多くわき、高さに関係なく送る）
+const PLANT_REFILL = 10;
+const PLANT_FLOW = 6; // 1 回に送り出せる量（ほかは 2）
+// 第六紀: 送水塔（すべての送水塔で水を分け合う）
+const HUB_CAPACITY = 30;
+
+// 研究: 資金を払って、ずっと効く強化を開ける（新天地へ移ると最初から）
+export const RESEARCH = [
+  { id: 'spring', label: '湧き水', desc: '水源の水が多くわく', max: 5, base: 2000 },
+  { id: 'cheap', label: '建設の工夫', desc: '建てる費用が下がる', max: 5, base: 3000 },
+  { id: 'trade', label: '交易', desc: '資金が多く入る', max: 5, base: 5000 },
+  { id: 'cover', label: '水路の覆い', desc: '水が蒸発しにくくなる', max: 4, base: 4000 },
+  { id: 'metro', label: '都市計画', desc: '大都市の人口が多く増える', max: 5, base: 8000 },
+];
+export const RESEARCH_ERA = 2; // 研究が使えるようになる時代
+const level = (game, id) => game.research?.[id] ?? 0;
+export const researchCost = (r, lv) => Math.round(r.base * 4 ** lv);
+
+// 新天地: 第四紀から、地図を作り直す代わりに「知恵」をもらう。知恵 1 つで人口の増え方 +10%
+export const NEWLAND_ERA = 4;
+const LEGACY_BONUS = 0.1;
+export const legacyGain = game => (ERAS[game.eraIndex].id >= NEWLAND_ERA ? Math.floor(Math.sqrt(game.population / 10000)) : 0);
+export const legacyMultiplier = legacy => 1 + legacy * LEGACY_BONUS;
+
 // 地形。川と湖は水が自然にわき、隣の低い施設へ流れる（施設は置けない）
 export const TERRAINS = ['grass', 'forest', 'river', 'lake'];
 const WATER_REFILL = { river: 1, lake: 2 };
@@ -32,6 +61,8 @@ export const ERAS = [
   { id: 2, label: '第二紀', name: 'ローマ水道橋', req: 1000 },
   { id: 3, label: '第三紀', name: '蒸気ポンプ', req: 10000 },
   { id: 4, label: '第四紀', name: '惑星テラフォーム', req: 100000 },
+  { id: 5, label: '第五紀', name: '海の淡水化', req: 1000000 },
+  { id: 6, label: '第六紀', name: '星をめぐる水', req: 10000000 },
 ];
 
 export const TOOLS = [
@@ -46,22 +77,33 @@ export const TOOLS = [
   { id: 'lower', label: '掘削', cost: 1000, reqEra: 4, desc: 'マスの標高を 1 段下げる。岩山も削れる' },
   { id: 'rain', label: '降雨装置', cost: 2000, reqEra: 4, desc: '周り 5×5 マスの施設に雨を降らせる' },
   { id: 'explore', label: '一斉開拓', cost: 200, reqEra: 4, desc: '霧のマスを 3×3 まとめて開拓する' },
+  { id: 'plant', label: '淡水化', cost: 50000, reqEra: 5, desc: '水を多くわき出させ、高さに関係なく隣へ送る' },
+  { id: 'hub', label: '送水塔', cost: 200000, reqEra: 6, desc: 'すべての送水塔で水を分け合う。離れた所へ水を送れる' },
+  { id: 'upgrade', label: '強化', cost: 0, reqEra: 2, desc: '都市を押すと 1 段上がり、人口の増え方が 1.5 倍になる' },
   { id: 'remove', label: '撤去', cost: 5, reqEra: 1, desc: '置いた施設を取り除く。森を切り開く' },
 ];
 
 // マスに置かれる物（道具のうち、置く物だけ + 岩山）
-export const FACILITIES = ['source', 'channel', 'city', 'aqueduct', 'reservoir', 'pump', 'rain', 'rock'];
-const PLACEABLE = ['source', 'channel', 'city', 'aqueduct', 'reservoir', 'pump', 'rain'];
-const SENDERS = ['source', 'channel', 'pump', 'aqueduct', 'reservoir']; // 水を送り出せる
-const RECEIVERS = ['channel', 'city', 'pump', 'aqueduct', 'reservoir']; // 水を受け取れる
-const RAIN_TARGETS = ['channel', 'city', 'aqueduct', 'reservoir', 'pump'];
+export const FACILITIES = ['source', 'channel', 'city', 'aqueduct', 'reservoir', 'pump', 'rain', 'plant', 'hub', 'rock'];
+const PLACEABLE = ['source', 'channel', 'city', 'aqueduct', 'reservoir', 'pump', 'rain', 'plant', 'hub'];
+const SENDERS = ['source', 'channel', 'pump', 'aqueduct', 'reservoir', 'plant', 'hub']; // 水を送り出せる
+const RECEIVERS = ['channel', 'city', 'pump', 'aqueduct', 'reservoir', 'hub']; // 水を受け取れる
+const LIFTS = ['pump', 'plant', 'hub']; // 高さに関係なく送り、受け取る
+const RAIN_TARGETS = ['channel', 'city', 'aqueduct', 'reservoir', 'pump', 'hub'];
 // 水路の絵をつなぐ相手（水をやり取りできる物）
-export const WATER_LINKS = ['source', 'channel', 'city', 'aqueduct', 'reservoir', 'pump'];
+export const WATER_LINKS = ['source', 'channel', 'city', 'aqueduct', 'reservoir', 'pump', 'plant', 'hub'];
 
 // 水をためられる量
 export function capacity(cell) {
-  return cell.facility === 'reservoir' ? 30 : 10;
+  if (cell.facility === 'reservoir') return 30;
+  if (cell.facility === 'hub') return HUB_CAPACITY;
+  return 10;
 }
+
+// 研究で下がった道具の費用
+export const toolCost = (game, tool) => Math.round(tool.cost * (1 - 0.1 * level(game, 'cheap')));
+// 都市を 1 段強化する費用
+export const upgradeCost = (game, lv) => Math.round(UPGRADE_BASE * 4 ** lv * (1 - 0.1 * level(game, 'cheap')));
 
 // 水の流れで使う高さ。水道橋は橋の上（deck）の高さで流れる
 export function flowHeight(cell) {
@@ -69,7 +111,7 @@ export function flowHeight(cell) {
 }
 
 export function makeCell(x, y, elevation, discovered, terrain = 'grass') {
-  return { x, y, elevation, terrain, waterLevel: 0, facility: null, discovered, deck: 0, growth: 0, big: false, fed: false };
+  return { x, y, elevation, terrain, waterLevel: 0, facility: null, discovered, deck: 0, growth: 0, big: false, fed: false, level: 0 };
 }
 
 const NEIGHBORS = [
@@ -157,12 +199,17 @@ export function makeDefaultGame(rand = Math.random) {
     activeTool: 'channel',
     map: generateInitialMap(rand),
     goalIndex: 0,
+    research: Object.fromEntries(RESEARCH.map(r => [r.id, 0])),
+    legacy: 0, // 新天地へ移ってためた知恵
+    runs: 0, // 新天地へ移った回数
     goalDone: null, // 直前に達成した目標（お知らせ用。保存しない）
     gainLog: [], // 直近の流れごとの人口の増え方（保存しない）
   };
 }
 
-export const fundsPerSec = game => game.population * FUNDS_PER_POP;
+// 人口 1 人あたり毎秒入る資金（研究の交易で増える）
+const fundsRate = game => FUNDS_PER_POP * (1 + 0.25 * level(game, 'trade'));
+export const fundsPerSec = game => game.population * fundsRate(game);
 
 export function popPerSec(game) {
   if (game.gainLog.length === 0) return 0;
@@ -218,8 +265,8 @@ function clickCell(game, x, y) {
   if (tool?.id === 'move') return game;
 
   if (tool && tool.id === 'explore') {
-    if (game.funds < tool.cost) return game;
-    return exploreArea(game, x, y, tool.cost);
+    if (game.funds < toolCost(game, tool)) return game;
+    return exploreArea(game, x, y, toolCost(game, tool));
   }
 
   // 未開拓の場合: 隣が開拓済みなら開拓できる
@@ -231,7 +278,18 @@ function clickCell(game, x, y) {
     return { ...game, map, funds: game.funds - DISCOVER_COST };
   }
 
-  if (!tool || tool.id === 'move' || game.funds < tool.cost) return game;
+  if (!tool) return game;
+  // 都市の強化
+  if (tool.id === 'upgrade') {
+    if (cell.facility !== 'city' || cell.level >= MAX_CITY_LEVEL) return game;
+    const cost = upgradeCost(game, cell.level);
+    if (game.funds < cost) return game;
+    const map = copyMap(prevMap);
+    map[y][x].level += 1;
+    return { ...game, map, funds: game.funds - cost };
+  }
+  const cost = toolCost(game, tool);
+  if (game.funds < cost) return game;
   // 川・湖には何もできない
   if (isWater(cell)) return game;
 
@@ -250,7 +308,7 @@ function clickCell(game, x, y) {
       return game;
     }
     if (c.facility === 'aqueduct') c.deck = Math.max(c.deck, c.elevation);
-    return { ...game, map, funds: game.funds - tool.cost };
+    return { ...game, map, funds: game.funds - cost };
   }
 
   // 岩山には何もできない（撤去不可の障害物）
@@ -259,13 +317,13 @@ function clickCell(game, x, y) {
   if (tool.id === 'remove') {
     const map = copyMap(prevMap);
     if (cell.facility) {
-      Object.assign(map[y][x], { facility: null, waterLevel: 0, deck: 0, growth: 0, big: false, fed: false });
+      Object.assign(map[y][x], { facility: null, waterLevel: 0, deck: 0, growth: 0, big: false, fed: false, level: 0 });
     } else if (cell.terrain === 'forest') {
       map[y][x].terrain = 'grass'; // 森を切り開く
     } else {
       return game;
     }
-    return { ...game, map, funds: game.funds - tool.cost };
+    return { ...game, map, funds: game.funds - cost };
   }
 
   if (cell.facility || cell.terrain === 'forest' || !PLACEABLE.includes(tool.id)) return game;
@@ -274,10 +332,11 @@ function clickCell(game, x, y) {
   c.facility = tool.id;
   c.growth = 0;
   c.big = false;
+  c.level = 0;
   c.fed = false;
   if (tool.id === 'source') c.waterLevel = 10;
   if (tool.id === 'aqueduct') c.deck = deckHeight(map, x, y);
-  return { ...game, map, funds: game.funds - tool.cost };
+  return { ...game, map, funds: game.funds - cost };
 }
 
 // 押しても何も起きないときの理由（起きるときは null。言うことがないときは ''）
@@ -287,13 +346,18 @@ export function blockReason(game, x, y) {
   const tool = TOOLS.find(t => t.id === game.activeTool);
   const short = cost => game.funds < cost;
   if (tool?.id === 'move') return '';
-  if (tool?.id === 'explore') return short(tool.cost) ? '資金が足りません' : '開拓した土地の隣で使えます';
+  if (tool?.id === 'explore') return short(toolCost(game, tool)) ? '資金が足りません' : '開拓した土地の隣で使えます';
   if (!cell.discovered) {
     if (!neighborsOf(game.map, x, y).some(n => n.discovered)) return '開拓した土地の隣だけ開拓できます';
     return short(DISCOVER_COST) ? '資金が足りません' : '';
   }
   if (!tool || tool.id === 'move') return '';
-  if (short(tool.cost)) return '資金が足りません';
+  if (tool.id === 'upgrade') {
+    if (cell.facility !== 'city') return '都市を押すと強化できます';
+    if (cell.level >= MAX_CITY_LEVEL) return 'これ以上は強化できません';
+    return `資金が足りません（強化に ${upgradeCost(game, cell.level).toLocaleString()}）`;
+  }
+  if (short(toolCost(game, tool))) return '資金が足りません';
   if (isWater(cell)) return '水の上には置けません';
   if (tool.id === 'raise') return cell.facility === 'rock' ? '岩山は上げられません' : 'これ以上は上げられません';
   if (tool.id === 'lower') return 'これ以上は下げられません';
@@ -318,7 +382,8 @@ function tick(game) {
 
   for (const row of map) {
     for (const c of row) {
-      if (c.facility === 'source') c.waterLevel = Math.min(10, c.waterLevel + 3);
+      if (c.facility === 'source') c.waterLevel = Math.min(10, c.waterLevel + 3 + level(game, 'spring'));
+      else if (c.facility === 'plant') c.waterLevel = Math.min(10, c.waterLevel + PLANT_REFILL);
       else if (isWater(c)) c.waterLevel = Math.min(10, c.waterLevel + WATER_REFILL[c.terrain]);
     }
   }
@@ -351,10 +416,10 @@ function tick(game) {
         RECEIVERS.includes(nb.facility) &&
         nb.waterLevel < capacity(nb) &&
         // 重力による流れ。ポンプは高さに関係なく送り、くみ上げる
-        (cell.facility === 'pump' || nb.facility === 'pump' || flowHeight(nb) <= flowHeight(cell)));
+        (LIFTS.includes(cell.facility) || LIFTS.includes(nb.facility) || flowHeight(nb) <= flowHeight(cell)));
 
       if (targets.length > 0) {
-        const per = Math.min(cell.waterLevel, 2) / targets.length;
+        const per = Math.min(cell.waterLevel, cell.facility === 'plant' ? PLANT_FLOW : 2) / targets.length;
         for (const t of targets) {
           changes[t.y][t.x] += per;
           changes[y][x] -= per;
@@ -363,18 +428,29 @@ function tick(game) {
     }
   }
 
+  const evaporation = 0.1 - 0.02 * level(game, 'cover');
+  const bigMultiplier = BIG_CITY_MULTIPLIER + 0.5 * level(game, 'metro');
+  const legacy = legacyMultiplier(game.legacy ?? 0);
+  // 送水塔: 流れたあとの水を、すべての送水塔で分け合う
+  const hubs = map.flat().filter(c => c.discovered && c.facility === 'hub');
+  if (hubs.length > 1) {
+    const share = hubs.reduce((n, c) => n + c.waterLevel + changes[c.y][c.x], 0) / hubs.length;
+    for (const c of hubs) changes[c.y][c.x] = share - c.waterLevel;
+  }
+
   for (let y = 0; y < MAP_SIZE; y++) {
     for (let x = 0; x < MAP_SIZE; x++) {
       const c = map[y][x];
       c.waterLevel += changes[y][x];
-      if (c.facility !== 'source' && !isWater(c)) c.waterLevel -= 0.1; // 蒸発
+      if (c.facility !== 'source' && c.facility !== 'plant' && !isWater(c)) c.waterLevel -= evaporation; // 蒸発
       c.waterLevel = Math.min(capacity(c), Math.max(0, c.waterLevel));
 
       if (c.facility === 'city') {
         c.fed = c.waterLevel >= 1;
         if (c.fed) {
           // 都市で人口加算。高台にある都市ほど倍率が高い。大都市・森の隣はさらに増える
-          gained += (1 + c.elevation * 0.5) * (c.big ? BIG_CITY_MULTIPLIER : 1) * (nextToForest(map, c) ? FOREST_BONUS : 1);
+          gained += (1 + c.elevation * 0.5) * (c.big ? bigMultiplier : 1) * (nextToForest(map, c) ? FOREST_BONUS : 1) *
+            LEVEL_MULTIPLIER ** c.level * legacy;
           c.waterLevel -= 1;
           if (canGrow && !c.big) {
             c.growth += 1;
@@ -388,7 +464,7 @@ function tick(game) {
   }
 
   const gainLog = [...game.gainLog, gained].slice(-RATE_WINDOW);
-  const income = game.population * FUNDS_PER_POP * (TICK_MS / 1000);
+  const income = game.population * fundsRate(game) * (TICK_MS / 1000);
   return { ...game, map, population: game.population + gained, funds: game.funds + income, gainLog };
 }
 
@@ -408,7 +484,7 @@ export function advance(game, n) {
     // 残りの回数 r: 人口は平均の増え方で増え、資金はその間の人口に応じて入る
     const avg = recent.reduce((a, b) => a + b, 0) / recent.length;
     const r = total - sim;
-    const perTick = FUNDS_PER_POP * (TICK_MS / 1000);
+    const perTick = fundsRate(g) * (TICK_MS / 1000);
     const funds = g.funds + perTick * (g.population * r + (avg * r * (r + 1)) / 2);
     g = { ...g, population: g.population + avg * r, funds };
   }
@@ -465,6 +541,29 @@ const rainAt = {
   },
 };
 
+// 段階が足りない都市
+const upgradeTo = n => ({ tool: 'upgrade', cells: g => g.map.flat().filter(c => c.discovered && c.facility === 'city' && c.level < n) });
+// 水路・都市の隣（プラントの水を流し込めるマス）
+const plantAt = {
+  tool: 'plant',
+  cells: g => g.map.flat().filter(c => canBuild(c) && neighborsOf(g.map, c.x, c.y).some(n => n.discovered && RECEIVERS.includes(n.facility) && n.facility !== 'hub')),
+};
+// 送水塔: まだ無ければ水のある所の隣、あれば水の来ていない都市の隣
+const hubAt = {
+  tool: 'hub',
+  cells: g => {
+    const hasHub = g.map.flat().some(c => c.discovered && c.facility === 'hub');
+    return g.map.flat().filter(c => canBuild(c) && neighborsOf(g.map, c.x, c.y).some(n => n.discovered && (hasHub
+      ? n.facility === 'city' && !n.fed
+      : isWater(n) || (SENDERS.includes(n.facility) && n.facility !== 'hub' && n.waterLevel > 0))));
+  },
+};
+// 離れた（4 マス以上）送水塔の両方に水があるか
+const hubsLinked = g => {
+  const hubs = g.map.flat().filter(c => c.discovered && c.facility === 'hub' && c.waterLevel > 0);
+  return hubs.some(a => hubs.some(b => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= 4));
+};
+
 export function goalHint(game) {
   const hint = GOALS[game.goalIndex]?.hint;
   if (!hint) return { tool: null, cells: [] };
@@ -480,6 +579,8 @@ export const GOALS = [
   { label: '人口を毎秒 5 人増やす', reward: 200, hint: cityAt, ...rate(5) },
   { label: '第二紀に進む', reward: 300, ...era(1) },
   { label: '大都市を育てる', reward: 500, hint: toDryCity, ...counter(c => c.facility === 'city' && c.big, 1) },
+  { label: '都市を強化する', reward: 800, hint: upgradeTo(1), ...counter(c => c.facility === 'city' && c.level >= 1, 1) },
+  { label: '研究を進める', reward: 1000, research: true, check: g => Object.values(g.research ?? {}).some(v => v > 0) },
   { label: '水道橋で谷の向こうへ水を渡す', reward: 500, hint: bridgeAt, ...counter(c => c.facility === 'aqueduct' && c.deck > c.elevation && c.waterLevel > 0, 1) },
   { label: '人口を毎秒 50 人増やす', reward: 2000, hint: cityAt, ...rate(50) },
   { label: '第三紀に進む', reward: 3000, ...era(2) },
@@ -488,7 +589,17 @@ export const GOALS = [
   { label: '第四紀に進む', reward: 30000, ...era(3) },
   { label: '降雨装置で雨を降らせる', reward: 20000, hint: rainAt, ...counter(c => c.facility === 'rain', 1) },
   { label: '人口を毎秒 500 人増やす', reward: 100000, hint: cityAt, ...rate(500) },
+  { label: '都市を 5 段まで強化する', reward: 100000, hint: upgradeTo(5), ...counter(c => c.facility === 'city' && c.level >= 5, 1) },
+  { label: '第五紀に進む', reward: 300000, ...era(4) },
+  { label: '淡水化プラントから水を送る', reward: 300000, hint: plantAt, check: g => g.map.flat().some(c => c.discovered && c.facility === 'plant' && neighborsOf(g.map, c.x, c.y).some(n => RECEIVERS.includes(n.facility) && n.waterLevel > 0)) },
+  { label: '人口を毎秒 5,000 人増やす', reward: 1000000, hint: cityAt, ...rate(5000) },
+  { label: '第六紀に進む', reward: 3000000, ...era(5) },
+  { label: '送水塔で離れた所へ水を送る', reward: 3000000, hint: hubAt, check: hubsLinked },
+  { label: '人口を毎秒 50,000 人増やす', reward: 10000000, hint: cityAt, ...rate(50000) },
 ];
+// 前の版のセーブの目標の番号を、目標を足したあとの番号に直すため
+export const GOALS_ADDED_AT = 8;
+export const GOALS_ADDED = 2;
 
 // 今の目標を達成していたら報酬を渡して次へ（1 回に 1 つずつ）
 function applyGoals(game) {
@@ -519,6 +630,20 @@ function baseReducer(game, action) {
       const tool = TOOLS.find(t => t.id === action.tool);
       if (!tool || tool.reqEra > ERAS[game.eraIndex].id) return game;
       return { ...game, activeTool: tool.id };
+    }
+    case 'research': {
+      const r = RESEARCH.find(t => t.id === action.id);
+      const lv = level(game, action.id);
+      if (!r || ERAS[game.eraIndex].id < RESEARCH_ERA || lv >= r.max) return game;
+      const cost = researchCost(r, lv);
+      if (game.funds < cost) return game;
+      return { ...game, funds: game.funds - cost, research: { ...game.research, [r.id]: lv + 1 } };
+    }
+    case 'newland': {
+      // 地図を作り直し、知恵だけ持っていく
+      const gain = legacyGain(game);
+      if (gain <= 0) return game;
+      return { ...makeDefaultGame(action.rand), legacy: (game.legacy ?? 0) + gain, runs: (game.runs ?? 0) + 1 };
     }
     case 'evolve': {
       const next = ERAS[game.eraIndex + 1];

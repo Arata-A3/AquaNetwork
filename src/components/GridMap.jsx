@@ -28,7 +28,7 @@ const diamond = (cx, cy, s = 1) => pts([[cx, cy - TH * s], [cx + TW * s, cy], [c
 function initialZoom(el) {
   if (!el) return 1;
   const { width, height } = el.getBoundingClientRect();
-  return clamp(Math.min(width / 520, height / 420), 0.5, 1.2);
+  return clamp(Math.min(width / 400, height / 420), 0.5, 1.2);
 }
 
 // 斜めから見た箱（屋根の形を選べる）。(x, y) は底の真ん中
@@ -127,6 +127,12 @@ function Facility({ cell, cx, cy, links }) {
               />
             </g>
           )}
+          {cell.level > 0 && (
+            <g className="city-level" transform={`translate(${cx - 19},${cy - 15})`}>
+              <circle r={7.5} />
+              <text y={3.5}>{cell.level}</text>
+            </g>
+          )}
           {!cell.fed && (
             <g className="thirsty" transform={`translate(${cx},${cy - (cell.big ? 40 : 26)})`}>
               <path d="M0,-9C3,-4 6,-1 6,3A6,6 0 0 1 -6,3C-6,-1 -3,-4 0,-9Z" />
@@ -164,6 +170,24 @@ function Facility({ cell, cx, cy, links }) {
           <Box x={cx - 2} y={cy + 2} hw={10} h={13} roof={7} cls="pump" />
           <circle className="wheel" cx={cx + 9} cy={cy - 6} r={5} />
           <path className="wheel-spoke" d={`M${cx + 4},${cy - 6}h10M${cx + 9},${cy - 11}v10`} />
+        </g>
+      );
+    case 'plant':
+      return (
+        <g>
+          <Trough cx={cx} cy={cy} links={links} level={cell.waterLevel} />
+          <Box x={cx - 4} y={cy + 5} hw={12} h={9} cls="tower" />
+          <Box x={cx + 10} y={cy + 1} hw={5} h={16} cls="tower" />
+          <ellipse className="pool" cx={cx - 4} cy={cy - 4} rx={7} ry={3.5} />
+        </g>
+      );
+    case 'hub':
+      return (
+        <g>
+          <Trough cx={cx} cy={cy} links={links} level={cell.waterLevel} />
+          <Box x={cx} y={cy + 3} hw={4} h={22} cls="pillar" />
+          <Box x={cx} y={cy - 17} hw={10} h={9} cls="tower" />
+          <ellipse className="pool hub-water" cx={cx} cy={cy - 31} rx={6} ry={3} style={{ opacity: 0.25 + 0.75 * (cell.waterLevel / capacity(cell)) }} />
         </g>
       );
     case 'rain':

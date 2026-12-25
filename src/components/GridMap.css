@@ -298,3 +298,17 @@
     animation: none;
   }
 }
+
+/* 都市の強化の段階 */
+.city-level circle {
+  fill: var(--accent);
+  stroke: var(--panel-solid);
+  stroke-width: 1.5;
+}
+.city-level text {
+  fill: var(--on-accent);
+  font-size: 10px;
+  font-weight: 700;
+  text-anchor: middle;
+  pointer-events: none;
+}
