@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.jsx';
-import { MAP_SIZE, WATER_LINKS, capacity, isWater } from '../game.js';
+import { GROW_TICKS, MAP_SIZE, WATER_LINKS, capacity, isWater } from '../game.js';
 import './GridMap.css';
 
 const MIN_ZOOM = 0.35;
@@ -116,6 +116,17 @@ function Facility({ cell, cx, cy, links }) {
             </>
           )}
           </g>
+          {cell.fed && !cell.big && cell.growth > 0 && (
+            <g className="growing" transform={`translate(${cx},${cy - 26})`}>
+              <circle className="grow-bg" r={6} />
+              <circle
+                className="grow-fill"
+                r={6}
+                strokeDasharray={`${2 * Math.PI * 6 * (cell.growth / GROW_TICKS)} ${2 * Math.PI * 6}`}
+                transform="rotate(-90)"
+              />
+            </g>
+          )}
           {!cell.fed && (
             <g className="thirsty" transform={`translate(${cx},${cy - (cell.big ? 40 : 26)})`}>
               <path d="M0,-9C3,-4 6,-1 6,3A6,6 0 0 1 -6,3C-6,-1 -3,-4 0,-9Z" />
@@ -338,8 +349,8 @@ export function GridMap({ map, activeTool, targets, canApply, onApply, onTap }) 
       return;
     }
     const cell = cellFrom(e.target);
-    // 置けるマスから押し始めたら、なぞって続けて置く
-    if (cell && activeTool !== 'move' && canApply(cell.x, cell.y)) {
+    // 開拓済みの置けるマスから押し始めたら、なぞって続けて置く（霧は押して離したときだけ開拓する）
+    if (cell && activeTool !== 'move' && map[cell.y][cell.x].discovered && canApply(cell.x, cell.y)) {
       onApply(cell.x, cell.y);
       gesture.current = { type: 'paint', last: cell, done: new Set([`${cell.x},${cell.y}`]) };
       capture(e.pointerId);
@@ -353,7 +364,7 @@ export function GridMap({ map, activeTool, targets, canApply, onApply, onTap }) 
       const key = `${c.x},${c.y}`;
       if (g.done.has(key)) continue;
       g.done.add(key);
-      if (canApply(c.x, c.y)) onApply(c.x, c.y);
+      if (map[c.y]?.[c.x]?.discovered && canApply(c.x, c.y)) onApply(c.x, c.y);
     }
     g.last = cell;
   };

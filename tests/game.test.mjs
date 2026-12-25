@@ -1,13 +1,13 @@
 // ゲームの計算のテスト（node --test tests/）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GOALS, GROW_TICKS, MAP_SIZE, advance, blockReason, canClick, gameReducer, goalHint, makeDefaultGame } from '../src/game.js';
+import { FUNDS_PER_POP, GOALS, GROW_TICKS, MAP_SIZE, TICK_MS, advance, blockReason, canClick, gameReducer, goalHint, makeDefaultGame } from '../src/game.js';
 
 // 全部開拓済み・標高 0・何も置いていない地図から始める（eraIndex: 0 = 第一紀）
-function blank(eraIndex = 3, population = 1e6) {
+function blank(eraIndex = 3, funds = 1e6) {
   const g = makeDefaultGame();
   for (const row of g.map) for (const c of row) Object.assign(c, { elevation: 0, terrain: 'grass', facility: null, discovered: true, waterLevel: 0 });
-  return { ...g, eraIndex, population, goalIndex: GOALS.length };
+  return { ...g, eraIndex, population: 0, funds, goalIndex: GOALS.length };
 }
 const put = (g, x, y, facility, elevation = 0, extra = {}) => Object.assign(g.map[y][x], { facility, elevation, ...extra });
 const run = (g, n) => { for (let i = 0; i < n; i++) g = gameReducer(g, { type: 'tick' }); return g; };
@@ -15,7 +15,7 @@ const click = (g, tool, x, y) => gameReducer(gameReducer(g, { type: 'selectTool'
 
 test('費用は 1 回だけ引かれる', () => {
   const g = blank();
-  assert.equal(click(g, 'channel', 1, 1).population, g.population - 10);
+  assert.equal(click(g, 'channel', 1, 1).funds, g.funds - 10);
 });
 
 test('水道橋なら谷をまたいで高台の都市へ届く（水路では届かない）', () => {
@@ -63,7 +63,7 @@ test('盛り土・掘削で標高が変わり、掘削で岩山を削れる', ()
   g = click(g, 'lower', 4, 4);
   assert.equal(g.map[4][4].facility, null);
   assert.equal(g.map[4][4].elevation, 3);
-  assert.equal(click(g, 'lower', 5, 5).population, g.population); // 標高 0 は下げられない（お金も減らない）
+  assert.equal(click(g, 'lower', 5, 5).funds, g.funds); // 標高 0 は下げられない（お金も減らない）
 });
 
 test('降雨装置は水路がなくても周りの都市へ水を届ける', () => {
@@ -83,9 +83,9 @@ test('一斉開拓は 3×3 をまとめて開き、開拓地に接していな�
     let g = blank();
     for (const row of g.map) for (const c of row) c.discovered = c.x < 5;
     const far = click(g, 'explore', 15, 15);
-    assert.equal(far.population, g.population);
+    assert.equal(far.funds, g.funds);
     const near = click(g, 'explore', 6, 6);
-    assert.equal(near.population, g.population - 200);
+    assert.equal(near.funds, g.funds - 200);
     assert.ok([5, 6, 7].every(x => [5, 6, 7].every(y => near.map[y][x].discovered)));
   } finally {
     Math.random = rnd;
@@ -171,7 +171,7 @@ test('目標を達成すると報酬がもらえ、次の目標へ進む', () =>
   g = run(g, 2); // 1 回目で水が届き、2 回目で達成（次の目標は 1 回に 1 つずつ）
   assert.equal(g.goalIndex, 2);
   assert.equal(g.goalDone.reward, GOALS[1].reward);
-  assert.ok(g.population >= GOALS[1].reward);
+  assert.ok(g.funds >= GOALS[1].reward);
 });
 
 test('新しい地図には川と湖と森があり、最初の開拓地に水源と川がある', () => {
@@ -227,4 +227,38 @@ test('大都市の目標は、水の来ていない都市へ伸ばせるマス�
 test('時代の目標には光るマスがない', () => {
   const g = { ...blank(0), goalIndex: goalAt('第二紀に進む') };
   assert.deepEqual(goalHint(g), { tool: null, cells: [] });
+});
+
+test('移動を選んでいるときは、霧を押しても開拓しない', () => {
+  let g = gameReducer(blank(), { type: 'selectTool', tool: 'move' });
+  g.map[5][5].discovered = false;
+  assert.equal(canClick(g, 5, 5), false);
+  assert.equal(blockReason(g, 5, 5), '');
+});
+
+test('建てると資金が減り、人口は減らない', () => {
+  const g = { ...blank(0, 100), population: 500 };
+  const r = click(g, 'city', 3, 3);
+  assert.equal(r.funds, 50);
+  assert.equal(r.population, 500);
+  assert.equal(blockReason({ ...g, funds: 10, activeTool: 'city' }, 4, 4), '資金が足りません');
+});
+
+test('資金は人口に応じて入る', () => {
+  const g = { ...blank(0, 0), population: 1000 };
+  const r = run(g, 10);
+  assert.ok(Math.abs(r.funds - 1000 * FUNDS_PER_POP * (TICK_MS / 1000) * 10) < 1e-9);
+});
+
+test('長い時間をまとめて進めても、資金は 1 回ずつ流したのに近い', () => {
+  const g = blank(0, 0);
+  put(g, 1, 1, 'source', 4);
+  put(g, 2, 1, 'city', 0);
+  const exact = run(g, 3000);
+  const fast = advance(g, 3000);
+  assert.ok(Math.abs(fast.funds - exact.funds) / exact.funds < 0.01);
+});
+
+test('時代の目標には時代の印がある', () => {
+  assert.ok(GOALS.filter(gl => gl.label.endsWith('紀に進む')).every(gl => gl.era));
 });

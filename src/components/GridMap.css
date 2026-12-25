@@ -159,6 +159,20 @@
   stroke-width: 0.6;
 }
 
+/* 大都市へ育っている都市の育ち具合 */
+.grow-bg {
+  fill: var(--panel, #fff);
+  stroke: var(--line);
+  stroke-width: 2.5;
+}
+
+.grow-fill {
+  fill: none;
+  stroke: var(--ready);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
 /* 水が届いていない都市は色を落とし、上に空のしずくを出す */
 .thirsty path {
   fill: var(--panel, #fff);
@@ -236,16 +250,16 @@
 .target {
   pointer-events: none;
   fill: var(--accent);
-  fill-opacity: 0.3;
-  stroke: #ffffff;
+  fill-opacity: 0.4;
+  stroke: var(--target-stroke);
   stroke-width: 1.5;
   stroke-linejoin: round;
   animation: target 1.4s ease-in-out infinite;
 }
 
 @keyframes target {
-  0%, 100% { fill-opacity: 0.15; stroke-opacity: 0.5; }
-  50% { fill-opacity: 0.45; stroke-opacity: 1; }
+  0%, 100% { fill-opacity: 0.25; stroke-opacity: 0.6; }
+  50% { fill-opacity: 0.6; stroke-opacity: 1; }
 }
 
 /* 拡大・縮小・中央に戻す */

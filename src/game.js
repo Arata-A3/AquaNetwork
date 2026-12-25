@@ -1,7 +1,8 @@
 // ゲームの状態と計算（画面に頼らない純粋な関数）
 
 export const MAP_SIZE = 22;
-export const DISCOVER_COST = 30; // エリア開拓にかかるコスト
+export const DISCOVER_COST = 30; // エリア開拓にかかる資金
+export const FUNDS_PER_POP = 0.05; // 人口 1 人あたり毎秒入る資金
 export const TICK_MS = 300; // 水が流れる間隔
 // 別のタブ・閉じていた間に進める上限（12 時間分）
 export const MAX_CATCHUP_TICKS = Math.round((12 * 60 * 60 * 1000) / TICK_MS);
@@ -150,7 +151,8 @@ function generateInitialMap(rand = Math.random) {
 
 export function makeDefaultGame(rand = Math.random) {
   return {
-    population: 150, // 初期資金150からスタート
+    population: 0, // 水の届いた都市の住人（減らない。時代と目標に使う）
+    funds: 150, // 建てるのに使う。人口に応じて入る
     eraIndex: 0,
     activeTool: 'channel',
     map: generateInitialMap(rand),
@@ -159,6 +161,8 @@ export function makeDefaultGame(rand = Math.random) {
     gainLog: [], // 直近の流れごとの人口の増え方（保存しない）
   };
 }
+
+export const fundsPerSec = game => game.population * FUNDS_PER_POP;
 
 export function popPerSec(game) {
   if (game.gainLog.length === 0) return 0;
@@ -194,7 +198,7 @@ function exploreArea(game, x, y, cost) {
   if (hidden.length === 0 || !touches) return game;
   const map = copyMap(game.map);
   for (const c of hidden) discover(map[c.y][c.x]);
-  return { ...game, map, population: game.population - cost };
+  return { ...game, map, funds: game.funds - cost };
 }
 
 // 水道橋の橋の高さ: 隣のいちばん高い所（隣が水道橋なら、その橋の高さ）
@@ -211,22 +215,23 @@ function clickCell(game, x, y) {
   const prevMap = game.map;
   const cell = prevMap[y][x];
   const tool = TOOLS.find(t => t.id === game.activeTool);
+  if (tool?.id === 'move') return game;
 
   if (tool && tool.id === 'explore') {
-    if (game.population < tool.cost) return game;
+    if (game.funds < tool.cost) return game;
     return exploreArea(game, x, y, tool.cost);
   }
 
   // 未開拓の場合: 隣が開拓済みなら開拓できる
   if (!cell.discovered) {
     const adjacent = neighborsOf(prevMap, x, y).some(n => n.discovered);
-    if (!adjacent || game.population < DISCOVER_COST) return game;
+    if (!adjacent || game.funds < DISCOVER_COST) return game;
     const map = copyMap(prevMap);
     discover(map[y][x]);
-    return { ...game, map, population: game.population - DISCOVER_COST };
+    return { ...game, map, funds: game.funds - DISCOVER_COST };
   }
 
-  if (!tool || tool.id === 'move' || game.population < tool.cost) return game;
+  if (!tool || tool.id === 'move' || game.funds < tool.cost) return game;
   // 川・湖には何もできない
   if (isWater(cell)) return game;
 
@@ -245,7 +250,7 @@ function clickCell(game, x, y) {
       return game;
     }
     if (c.facility === 'aqueduct') c.deck = Math.max(c.deck, c.elevation);
-    return { ...game, map, population: game.population - tool.cost };
+    return { ...game, map, funds: game.funds - tool.cost };
   }
 
   // 岩山には何もできない（撤去不可の障害物）
@@ -260,7 +265,7 @@ function clickCell(game, x, y) {
     } else {
       return game;
     }
-    return { ...game, map, population: game.population - tool.cost };
+    return { ...game, map, funds: game.funds - tool.cost };
   }
 
   if (cell.facility || cell.terrain === 'forest' || !PLACEABLE.includes(tool.id)) return game;
@@ -272,7 +277,7 @@ function clickCell(game, x, y) {
   c.fed = false;
   if (tool.id === 'source') c.waterLevel = 10;
   if (tool.id === 'aqueduct') c.deck = deckHeight(map, x, y);
-  return { ...game, map, population: game.population - tool.cost };
+  return { ...game, map, funds: game.funds - tool.cost };
 }
 
 // 押しても何も起きないときの理由（起きるときは null。言うことがないときは ''）
@@ -280,14 +285,15 @@ export function blockReason(game, x, y) {
   if (!inMap(x, y) || clickCell(game, x, y) !== game) return null;
   const cell = game.map[y][x];
   const tool = TOOLS.find(t => t.id === game.activeTool);
-  const short = cost => game.population < cost;
-  if (tool?.id === 'explore') return short(tool.cost) ? '人口が足りません' : '開拓した土地の隣で使えます';
+  const short = cost => game.funds < cost;
+  if (tool?.id === 'move') return '';
+  if (tool?.id === 'explore') return short(tool.cost) ? '資金が足りません' : '開拓した土地の隣で使えます';
   if (!cell.discovered) {
     if (!neighborsOf(game.map, x, y).some(n => n.discovered)) return '開拓した土地の隣だけ開拓できます';
-    return short(DISCOVER_COST) ? '人口が足りません' : '';
+    return short(DISCOVER_COST) ? '資金が足りません' : '';
   }
   if (!tool || tool.id === 'move') return '';
-  if (short(tool.cost)) return '人口が足りません';
+  if (short(tool.cost)) return '資金が足りません';
   if (isWater(cell)) return '水の上には置けません';
   if (tool.id === 'raise') return cell.facility === 'rock' ? '岩山は上げられません' : 'これ以上は上げられません';
   if (tool.id === 'lower') return 'これ以上は下げられません';
@@ -382,7 +388,8 @@ function tick(game) {
   }
 
   const gainLog = [...game.gainLog, gained].slice(-RATE_WINDOW);
-  return { ...game, map, population: game.population + gained, gainLog };
+  const income = game.population * FUNDS_PER_POP * (TICK_MS / 1000);
+  return { ...game, map, population: game.population + gained, funds: game.funds + income, gainLog };
 }
 
 // n 回分進める。多いときは SIM_LIMIT 回だけ計算し、残りは直近の増え方の平均で足す
@@ -398,17 +405,21 @@ export function advance(game, n) {
     if (recent.length > AVG_WINDOW) recent.shift();
   }
   if (total > sim && recent.length) {
+    // 残りの回数 r: 人口は平均の増え方で増え、資金はその間の人口に応じて入る
     const avg = recent.reduce((a, b) => a + b, 0) / recent.length;
-    g = { ...g, population: g.population + avg * (total - sim) };
+    const r = total - sim;
+    const perTick = FUNDS_PER_POP * (TICK_MS / 1000);
+    const funds = g.funds + perTick * (g.population * r + (avg * r * (r + 1)) / 2);
+    g = { ...g, population: g.population + avg * r, funds };
   }
   return g;
 }
 
-// 目標: 順に 1 つずつ出し、達成すると報酬の人口がもらえる
+// 目標: 順に 1 つずつ出し、達成すると報酬の資金がもらえる
 const count = (game, pred) => game.map.reduce((n, row) => n + row.filter(c => c.discovered && pred(c)).length, 0);
 const counter = (pred, target) => ({ check: g => count(g, pred) >= target, progress: g => [Math.min(target, count(g, pred)), target] });
 const rate = target => ({ check: g => popPerSec(g) >= target, progress: g => [Math.min(target, Math.floor(popPerSec(g))), target] });
-const era = index => ({ check: g => g.eraIndex >= index });
+const era = index => ({ era: true, check: g => g.eraIndex >= index });
 
 // 目標の手がかり: 使う道具と、置くと目標に近づくマス
 const canBuild = c => c.discovered && !c.facility && c.terrain === 'grass';
@@ -486,7 +497,7 @@ function applyGoals(game) {
   const seq = (game.goalDone?.seq ?? 0) + 1;
   return {
     ...game,
-    population: game.population + goal.reward,
+    funds: game.funds + goal.reward,
     goalIndex: game.goalIndex + 1,
     goalDone: { label: goal.label, reward: goal.reward, seq },
   };
@@ -501,6 +512,9 @@ function baseReducer(game, action) {
       return advance(game, action.n);
     case 'click':
       return clickCell(game, action.x, action.y);
+    case 'load':
+      // 読み込んだセーブに置き換える（お知らせ用の項目は今のものを外す）
+      return { ...action.game, goalDone: null, gainLog: [] };
     case 'selectTool': {
       const tool = TOOLS.find(t => t.id === action.tool);
       if (!tool || tool.reqEra > ERAS[game.eraIndex].id) return game;
@@ -511,8 +525,6 @@ function baseReducer(game, action) {
       if (!next || Math.floor(game.population) < next.req) return game;
       return { ...game, eraIndex: game.eraIndex + 1 };
     }
-    case 'reset':
-      return makeDefaultGame();
     default:
       return game;
   }

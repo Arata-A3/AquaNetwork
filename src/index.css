@@ -57,6 +57,7 @@
   --rock-t: #c0c4c8;
   --cloud: #ffffff;
   --mark-ok: #ffffff;
+  --target-stroke: #0b5a99;
   --mark-ng: #d9472b;
   color-scheme: light;
 }
@@ -117,6 +118,7 @@
   --rock-t: #989ca1;
   --cloud: #d7dee5;
   --mark-ok: #ffffff;
+  --target-stroke: #ffffff;
   --mark-ng: #ff6a4d;
   color-scheme: dark;
 }
@@ -178,6 +180,7 @@
     --rock-t: #989ca1;
     --cloud: #d7dee5;
     --mark-ok: #ffffff;
+    --target-stroke: #ffffff;
     --mark-ng: #ff6a4d;
     color-scheme: dark;
   }

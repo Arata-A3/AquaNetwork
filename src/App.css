@@ -68,6 +68,19 @@
   color: var(--muted);
 }
 
+.funds-card .pop-num {
+  font-size: 1.15rem;
+}
+
+/* 文の中の資金のアイコン */
+.goal-reward .icon,
+.toast-reward .icon,
+.hint-chip .icon {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.14em;
+}
+
 .pop-num {
   font-size: 1.45rem;
   font-weight: 800;
@@ -525,6 +538,56 @@
   cursor: pointer;
 }
 
+/* 書き出し・読み込み */
+.save-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.plain-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel-hover);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.plain-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.plain-btn .icon,
+.danger-btn .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.import-text {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  resize: vertical;
+  user-select: text;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .evolve-btn,
   .era-ring.ready,
@@ -571,23 +634,23 @@
     font-size: 1.25rem;
   }
 
-  .hint-chip {
-    display: none;
-  }
-
   .hint {
     font-size: 0.75rem;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .era-card {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .funds-card .pop-num {
+    font-size: 1.05rem;
   }
 
   .tool {
     width: 58px;
-  }
-}
-
-/* とても狭い画面では時代の名前を省く */
-@media (max-width: 360px) {
-  .era-title {
-    display: none;
   }
 }
 

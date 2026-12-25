@@ -8,7 +8,7 @@ globalThis.localStorage = {
   setItem: (k, v) => store.set(k, String(v)),
   removeItem: k => store.delete(k),
 };
-const { loadGame, saveGame, SAVE_KEY } = await import('../src/save.js');
+const { clearSave, exportCode, importCode, loadGame, saveGame, SAVE_KEY } = await import('../src/save.js');
 const { makeDefaultGame } = await import('../src/game.js');
 
 test('保存して読み込むと同じ状態に戻る', () => {
@@ -36,10 +36,11 @@ test('古い形（v0.4 まで）のセーブも読める', () => {
 });
 
 test('壊れたセーブは退避して最初から', () => {
+  store.delete(SAVE_KEY + '_backup'); // 予備も無いとき
   store.set(SAVE_KEY, '{broken');
   const { game, corrupted } = loadGame();
   assert.equal(corrupted, true);
-  assert.equal(game.population, 150);
+  assert.equal(game.funds, 150);
   assert.equal(store.get(SAVE_KEY + '_corrupted'), '{broken');
 });
 
@@ -60,4 +61,62 @@ test('川・湖のマスの施設は読み込むときに外す', () => {
   Object.assign(g.map[2][2], { terrain: 'lake', facility: 'city' });
   saveGame(g);
   assert.equal(loadGame().game.map[2][2].facility, null);
+});
+
+test('資金の無い前の版のセーブは、人口と同じ数を資金として引き継ぐ', () => {
+  const old = makeDefaultGame();
+  store.set(SAVE_KEY, JSON.stringify({ saveVersion: 3, population: 777, eraIndex: 0, activeTool: 'city', map: old.map, goalIndex: 2 }));
+  const { game } = loadGame();
+  assert.equal(game.population, 777);
+  assert.equal(game.funds, 777);
+});
+
+test('主が壊れていたら予備から戻し、壊れた分は残す', () => {
+  store.clear();
+  const g = makeDefaultGame();
+  g.funds = 4321;
+  saveGame(g);
+  store.set(SAVE_KEY, '{broken');
+  const r = loadGame();
+  assert.equal(r.restored, true);
+  assert.equal(r.game.funds, 4321);
+  assert.equal(store.get(SAVE_KEY + '_corrupted'), '{broken');
+  assert.ok(JSON.parse(store.get(SAVE_KEY)).funds === 4321);
+});
+
+test('主も予備も無いときは初期状態（副を探す印が付く）', () => {
+  store.clear();
+  const r = loadGame();
+  assert.equal(r.fresh, true);
+  assert.equal(r.restored, false);
+});
+
+test('前の版のセーブは、更新前の記録として残す', () => {
+  store.clear();
+  store.set(SAVE_KEY, JSON.stringify({ saveVersion: 4, appVersion: '0.9', population: 1, funds: 1, eraIndex: 0, map: makeDefaultGame().map }));
+  loadGame();
+  assert.ok(store.get(SAVE_KEY + '_before_update'));
+});
+
+test('セーブコードで書き出して読み込むと同じ状態に戻る', () => {
+  const g = makeDefaultGame();
+  g.population = 2500;
+  g.funds = 99;
+  g.goalIndex = 5;
+  const code = exportCode(g);
+  assert.ok(code.startsWith('AQUANET1:'));
+  const back = importCode(`  ${code}
+`);
+  assert.equal(back.population, 2500);
+  assert.equal(back.funds, 99);
+  assert.equal(back.goalIndex, 5);
+  assert.throws(() => importCode('AQUANET1:xxxx'));
+  assert.throws(() => importCode('hello'));
+});
+
+test('やり直しで主・予備・壊れた分を全部消す', async () => {
+  saveGame(makeDefaultGame());
+  store.set(SAVE_KEY + '_corrupted', 'x');
+  await clearSave();
+  assert.equal([...store.keys()].filter(k => k.startsWith(SAVE_KEY)).length, 0);
 });
