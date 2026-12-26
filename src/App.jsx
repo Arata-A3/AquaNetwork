@@ -9,8 +9,8 @@ import { Toast } from './components/Toast.jsx';
 import { Toolbar } from './components/Toolbar.jsx';
 import { Icon } from './icons.jsx';
 import {
-  ERAS, GOALS, MAX_CITY_LEVEL, RESEARCH_ERA, TICK_MS, TOOLS,
-  blockReason, canClick, cityGain, discoverCost, fundsPerSec, gameReducer, goalHint, landChoices, landOf, legacyGain, legacyMultiplier, popPerSec,
+  ERAS, MAX_CITY_LEVEL, RESEARCH_ERA, TICK_MS, TOOLS,
+  blockReason, canClick, cityGain, currentGoal, discoverCost, fundsPerSec, gameReducer, goalHint, landChoices, landOf, legacyGain, legacyMultiplier, popPerSec,
   toolCost, upgradeCost, visibleTools,
 } from './game.js';
 import { loadBackupFromDb, loadGame, requestPersist, saveGame } from './save.js';
@@ -188,7 +188,7 @@ function App() {
   const canEvolve = Boolean(nextEra && population >= nextEra.req);
   const progress = nextEra ? Math.min(1, population / nextEra.req) : 1;
   const activeTool = TOOLS.find(t => t.id === game.activeTool);
-  const goal = GOALS[game.goalIndex];
+  const goal = currentGoal(game);
   const goalProgress = goal?.progress?.(game);
   const hint = useMemo(() => goalHint(game), [game]);
   const hintOnMap = hint.tool === null || hint.tool === game.activeTool;
@@ -304,7 +304,10 @@ function App() {
               }}
             >
               <Icon name="goal" />
-              <span className="goal-text">{goal.label}</span>
+              <span className="goal-text">
+                {goal.land && <span className="goal-land">{land.label}</span>}
+                {goal.label}
+              </span>
               {goalProgress && (
                 <span className="goal-progress">
                   {short(goalProgress[0], 1e4)}/{short(goalProgress[1], 1e4)}

@@ -162,6 +162,17 @@
   min-width: 0;
 }
 
+/* 土地の目標の印 */
+.goal-land {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.85em;
+}
+
 .goal-progress {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -734,13 +745,18 @@
   }
 
   .hud-cards {
-    flex: 1 1 0;
+    flex: 1 1 12em;
     width: auto;
   }
 
   .goal-card {
     flex-wrap: wrap;
     row-gap: 2px;
+  }
+
+  /* 長い目標でも、印と同じ行から書き始める */
+  .goal-card .goal-text {
+    flex: 1 1 12em;
   }
 
   .pop-rate {

@@ -1,7 +1,7 @@
 // セーブ。localStorage（主）と IndexedDB（副）に同じものを書き、予備も残す。このゲーム専用のキーだけを使う
 import {
-  ERAS, FACILITIES, GOALS, GOALS_ADDED, GOALS_ADDED_AT, GROW_TICKS, LANDS, MAP_SIZE, MAX_CITY_LEVEL, MAX_ELEVATION, RESEARCH, TERRAINS, TOOLS,
-  capacity, makeDefaultGame,
+  ERAS, FACILITIES, GOALS_ADDED, GOALS_ADDED_AT, GROW_TICKS, LANDS, MAP_SIZE, MAX_CITY_LEVEL, MAX_ELEVATION, RESEARCH, TERRAINS, TOOLS,
+  capacity, goalsOf, landGoalIndex, makeDefaultGame,
 } from './game.js';
 
 export const SAVE_KEY = 'aquanetwork_save';
@@ -9,8 +9,8 @@ const CORRUPTED_KEY = SAVE_KEY + '_corrupted';
 const BACKUP_KEY = SAVE_KEY + '_backup'; // 一定時間ごとの予備（新しい順）
 const BEFORE_UPDATE_KEY = SAVE_KEY + '_before_update'; // 版が上がる前のセーブ
 const ALL_KEYS = [SAVE_KEY, CORRUPTED_KEY, BACKUP_KEY, BEFORE_UPDATE_KEY];
-// 2: 水道橋の高さ・都市の育ち具合 3: 地形・目標・保存した時刻 4: 資金を人口と分けた 5: 強化・研究・知恵、目標を足した
-const SAVE_VERSION = 5;
+// 2: 水道橋の高さ・都市の育ち具合 3: 地形・目標・保存した時刻 4: 資金を人口と分けた 5: 強化・研究・知恵、目標を足した 6: 土地の目標
+const SAVE_VERSION = 6;
 const BACKUP_EVERY_MS = 5 * 60 * 1000;
 const BACKUP_COUNT = 3;
 const CODE_PREFIX = 'AQUANET1:';
@@ -144,14 +144,17 @@ function parseSave(raw) {
   game.eraIndex = Math.min(ERAS.length - 1, Math.max(0, Math.floor(num(p.eraIndex, 0))));
   const tool = TOOLS.find(t => t.id === p.activeTool);
   if (tool && tool.reqEra <= ERAS[game.eraIndex].id) game.activeTool = tool.id;
-  let goalIndex = Math.max(0, Math.floor(num(p.goalIndex, 0)));
-  // v1.3 までのセーブ: 目標を足した位置より先にいたら、足した分だけ進める
-  if (num(p.saveVersion, 0) < 5 && goalIndex >= GOALS_ADDED_AT) goalIndex += GOALS_ADDED;
-  game.goalIndex = Math.min(GOALS.length, goalIndex);
   for (const r of RESEARCH) game.research[r.id] = Math.min(r.max, Math.max(0, Math.floor(num(p.research?.[r.id], 0))));
   game.legacy = Math.max(0, Math.floor(num(p.legacy, 0)));
   game.runs = Math.max(0, Math.floor(num(p.runs, 0)));
   game.land = LANDS.some(l => l.id === p.land) ? p.land : 'meadow'; // 土地の種類が無い前の版のセーブは草原
+  const version = num(p.saveVersion, 0);
+  let goalIndex = Math.max(0, Math.floor(num(p.goalIndex, 0)));
+  // v1.3 までのセーブ: 目標を足した位置より先にいたら、足した分だけ進める
+  if (version < 5 && goalIndex >= GOALS_ADDED_AT) goalIndex += GOALS_ADDED;
+  // v1.12 までのセーブ: 土地の目標を入れた並びの番号に直す
+  if (version < 6) goalIndex = landGoalIndex(game.land, goalIndex);
+  game.goalIndex = Math.min(goalsOf(game.land).length, goalIndex);
   return { game, appVersion: p.appVersion };
 }
 

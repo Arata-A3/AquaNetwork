@@ -2,9 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  FUNDS_PER_GAIN, GOALS, cityGain as gainOfCity, GROW_TICKS, MAP_SIZE, MAX_CITY_LEVEL, RESEARCH, TICK_MS, advance, blockReason, canClick, gameReducer, goalHint,
+  FUNDS_PER_GAIN, GOALS as BASE_GOALS, goalsOf, cityGain as gainOfCity, GROW_TICKS, MAP_SIZE, MAX_CITY_LEVEL, RESEARCH, TICK_MS, advance, blockReason, canClick, gameReducer, goalHint,
   LANDS, landChoices, legacyGain, makeDefaultGame, researchCost, toolCost, TOOLS, upgradeCost,
 } from '../src/game.js';
+
+// 草原の目標の並び（土地の目標が入っている）
+const GOALS = goalsOf('meadow');
 
 // 全部開拓済み・標高 0・何も置いていない地図から始める（eraIndex: 0 = 第一紀）
 function blank(eraIndex = 3, funds = 1e6) {
@@ -486,4 +489,47 @@ test('都市ごとの増え方を足すと、1 回の流れで増える人口と
 test('最初の案内は最初の 3 つの目標にだけあり、最初の目標の案内の光るマスがある', () => {
   assert.deepEqual(GOALS.map((gl, i) => [i, Boolean(gl.guide)]).filter(([, v]) => v).map(([i]) => i), [0, 1, 2]);
   for (let i = 0; i < 10; i++) assert.ok(goalHint(makeDefaultGame()).cells.length > 0);
+});
+
+test('土地ごとの目標が、その土地の目標の並びにだけ入る', () => {
+  for (const { id } of LANDS) {
+    const list = goalsOf(id);
+    const extra = list.filter(gl => gl.land);
+    assert.ok(extra.length >= 2, id);
+    assert.ok(extra.every(gl => gl.land === id && gl.reward > 0 && gl.check));
+    assert.deepEqual(list.filter(gl => !gl.land), BASE_GOALS);
+  }
+});
+
+test('砂漠の目標: 水辺から離れた都市に水を届けると達成する。届く前は水路を伸ばす先を示す', () => {
+  const list = goalsOf('desert');
+  const at = list.findIndex(gl => gl.label === '水辺から 5 マス離れた都市に水を届ける');
+  let g = { ...blank(1), land: 'desert', goalIndex: at };
+  put(g, 2, 2, 'source', 0, { waterLevel: 10 });
+  let h = goalHint(g);
+  assert.equal(h.tool, 'channel');
+  for (let x = 3; x <= 6; x++) g = click(g, 'channel', x, 2);
+  g = run(g, 10);
+  h = goalHint(g);
+  assert.equal(h.tool, 'city');
+  assert.ok(has(h, 7, 2));
+  g = run(click(g, 'city', 7, 2), 30);
+  assert.ok(g.goalIndex > at);
+});
+
+test('山地の目標: 高さ 3 以上の都市に水を届けると達成する', () => {
+  const at = goalsOf('mountain').findIndex(gl => gl.label === '高さ 3 以上の都市に水を届ける');
+  let g = { ...blank(1), land: 'mountain', goalIndex: at };
+  put(g, 2, 2, 'source', 4, { waterLevel: 10 });
+  put(g, 3, 2, null, 3);
+  assert.ok(has(goalHint(g), 3, 2));
+  g = run(click(g, 'city', 3, 2), 5);
+  assert.ok(g.goalIndex > at);
+});
+
+test('島は 120 マス開拓できるだけの陸地がある', () => {
+  for (let i = 0; i < 20; i++) {
+    const g = makeDefaultGame(Math.random, 'island');
+    assert.ok(g.map.flat().filter(c => c.terrain !== 'river' && c.terrain !== 'lake').length >= 130);
+  }
 });

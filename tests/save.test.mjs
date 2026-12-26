@@ -9,7 +9,7 @@ globalThis.localStorage = {
   removeItem: k => store.delete(k),
 };
 const { clearSave, exportCode, importCode, loadGame, saveGame, SAVE_KEY } = await import('../src/save.js');
-const { makeDefaultGame } = await import('../src/game.js');
+const { GOALS, LANDS, goalsOf, makeDefaultGame } = await import('../src/game.js');
 
 test('保存して読み込むと同じ状態に戻る', () => {
   const g = makeDefaultGame();
@@ -124,9 +124,24 @@ test('強化・研究・知恵を保存し、前の版の目標の番号を直�
   assert.equal(back.legacy, 7);
   assert.equal(back.runs, 1);
   const old = JSON.stringify({ saveVersion: 4, population: 1, funds: 1, eraIndex: 2, goalIndex: 10, map: makeDefaultGame().map });
-  assert.equal(importCode(old).goalIndex, 12);
+  assert.equal(importCode(old).goalIndex, 13); // 足した 2 つと、草原の目標 1 つ分
   const early = JSON.stringify({ saveVersion: 4, population: 1, funds: 1, eraIndex: 0, goalIndex: 3, map: makeDefaultGame().map });
   assert.equal(importCode(early).goalIndex, 3);
+});
+
+test('土地の目標が無かった版のセーブは、同じ目標を指す番号に直す', () => {
+  for (const land of LANDS.map(l => l.id)) {
+    for (const base of [0, 5, 12, 20, GOALS.length]) {
+      const raw = JSON.stringify({ saveVersion: 5, population: 1, funds: 1, eraIndex: 0, goalIndex: base, land, map: makeDefaultGame().map });
+      const g = importCode(raw);
+      if (base < GOALS.length) assert.equal(goalsOf(land)[g.goalIndex], GOALS[base], `${land} ${base}`);
+      else assert.equal(g.goalIndex, goalsOf(land).length);
+    }
+  }
+  // 新しい版のセーブはそのまま
+  const g = makeDefaultGame(Math.random, 'desert');
+  g.goalIndex = 6;
+  assert.equal(importCode(exportCode(g)).goalIndex, 6);
 });
 
 test('土地の種類を保存し、無い・知らない値は草原にする', () => {

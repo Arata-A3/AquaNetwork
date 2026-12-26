@@ -84,16 +84,83 @@ const hubsLinked = g => {
   return hubs.some(a => hubs.some(b => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= 4));
 };
 
+// 土地の目標の手がかり
+const fedCities = (g, pred) => g.map.flat().filter(c => c.discovered && c.facility === 'city' && c.fed && pred(c, g.map)).length;
+const fedCounter = (pred, target) => ({ check: g => fedCities(g, pred) >= target, progress: g => [Math.min(target, fedCities(g, pred)), target] });
+const besideTerrain = (...terrains) => (c, map) => neighborsOf(map, c.x, c.y).some(n => n.discovered && terrains.includes(n.terrain));
+const byForest = (c, map) => nextToForest(map, c);
+// 水辺（川・湖・水源）からの近さ（縦横に数えたマス数）。水辺が無ければ大きな数
+function waterDistance(map) {
+  const springs = map.flat().filter(c => c.discovered && (isWater(c) || c.facility === 'source'));
+  return c => springs.reduce((d, s) => Math.min(d, Math.abs(s.x - c.x) + Math.abs(s.y - c.y)), 99);
+}
+const farFrom = n => (c, map) => waterDistance(map)(c) >= n;
+// 都市を建てるとよいマスがあれば都市を、無ければ水路を伸ばすマス（条件にいちばん近い水の来ているマス）を示す
+const cityOrPipe = (good, score) => ({
+  fallback: true,
+  pick: g => {
+    const wet = wetSide(g.map);
+    const ok = wet.filter(c => good(c, g.map));
+    if (ok.length) return { tool: 'city', cells: ok };
+    if (!wet.length) return { tool: 'channel', cells: [] };
+    const s = score(g.map);
+    const best = Math.max(...wet.map(s));
+    return { tool: 'channel', cells: wet.filter(c => s(c) === best) };
+  },
+});
+const nearHigh = () => c => c.elevation;
+const nearFar = map => waterDistance(map);
+const cityBeside = pred => ({ tool: 'city', fallback: true, cells: g => wetSide(g.map).filter(c => pred(c, g.map)) });
+
+// 土地ごとの目標。after の番号の目標のあとに入れる
+const LAND_GOALS = {
+  meadow: [
+    { after: 4, label: '森の隣の 3 つの都市に水を届ける', reward: 300, hint: cityByForest, ...fedCounter(byForest, 3) },
+    { after: 13, label: '水辺の 6 つの都市に水を届ける', reward: 8000, hint: cityBeside(besideTerrain('river', 'lake')), ...fedCounter(besideTerrain('river', 'lake'), 6) },
+  ],
+  island: [
+    { after: 4, label: '水辺の 3 つの都市に水を届ける', reward: 300, hint: cityBeside(besideTerrain('river', 'lake')), ...fedCounter(besideTerrain('river', 'lake'), 3) },
+    { after: 13, label: '島を 120 マス開拓する', reward: 8000, hint: frontier, ...counter(c => !isWater(c), 120) },
+  ],
+  mountain: [
+    { after: 4, label: '高さ 3 以上の都市に水を届ける', reward: 300, hint: cityOrPipe(c => c.elevation >= 3, nearHigh), ...fedCounter(c => c.elevation >= 3, 1) },
+    { after: 10, label: '3 つの水道橋で水を渡す', reward: 1500, hint: bridgeAt, ...counter(c => c.facility === 'aqueduct' && c.deck > c.elevation && c.waterLevel > 0, 3) },
+  ],
+  desert: [
+    { after: 4, label: '水辺から 5 マス離れた都市に水を届ける', reward: 300, hint: cityOrPipe(farFrom(5), nearFar), ...fedCounter(farFrom(5), 1) },
+    { after: 13, label: '水辺から 10 マス離れた都市に水を届ける', reward: 8000, hint: cityOrPipe(farFrom(10), nearFar), ...fedCounter(farFrom(10), 1) },
+  ],
+  marsh: [
+    { after: 4, label: '森の隣の 5 つの都市に水を届ける', reward: 400, hint: cityByForest, ...fedCounter(byForest, 5) },
+    { after: 13, label: '湖の隣の 8 つの都市に水を届ける', reward: 8000, hint: cityBeside(besideTerrain('lake')), ...fedCounter(besideTerrain('lake'), 8) },
+  ],
+};
+
+// 土地の目標を入れた目標の並び（土地ごとに一度だけ作る）
+const goalLists = new Map();
+export function goalsOf(land) {
+  if (!goalLists.has(land)) {
+    const extra = LAND_GOALS[land] ?? [];
+    goalLists.set(land, GOALS.flatMap((g, i) => [g, ...extra.filter(e => e.after === i).map(e => ({ ...e, land }))]));
+  }
+  return goalLists.get(land);
+}
+export const currentGoal = game => goalsOf(game.land)[game.goalIndex];
+// 土地の目標が無かった前の版のセーブの番号を、土地の目標を入れた並びの番号に直す
+export const landGoalIndex = (land, baseIndex) => (baseIndex >= GOALS.length ? goalsOf(land).length : goalsOf(land).indexOf(GOALS[baseIndex]));
+
 // 置けるマスが無いときは、開拓できる霧のマス（それも無ければ空いているマス）を示す
 export function goalHint(game) {
-  const hint = GOALS[game.goalIndex]?.hint;
+  const hint = currentGoal(game)?.hint;
   if (!hint) return { tool: null, cells: [] };
-  let cells = hint.cells(game);
+  const picked = hint.pick?.(game);
+  const tool = picked ? picked.tool : hint.tool;
+  let cells = picked ? picked.cells : hint.cells(game);
   if (!cells.length && hint.fallback) {
     cells = frontier.cells(game);
     if (!cells.length) cells = game.map.flat().filter(canBuild);
   }
-  return { tool: hint.tool, cells: cells.map(c => ({ x: c.x, y: c.y })) };
+  return { tool, cells: cells.map(c => ({ x: c.x, y: c.y })) };
 }
 
 export const GOALS = [
@@ -130,7 +197,7 @@ export const GOALS_ADDED = 2;
 
 // 今の目標を達成していたら報酬を渡して次へ（1 回に 1 つずつ）
 export function applyGoals(game) {
-  const goal = GOALS[game.goalIndex];
+  const goal = currentGoal(game);
   if (!goal || !goal.check(game)) return game;
   const seq = (game.goalDone?.seq ?? 0) + 1;
   return {
