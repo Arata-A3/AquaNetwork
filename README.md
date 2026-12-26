@@ -38,10 +38,11 @@ npm test      # ゲームの計算・セーブ・画面の文のテスト
 
 ## ファイル
 
-- `src/game.js`: ゲームの状態と計算（水の流れ、施設の設置、時代）
+- `src/game.js`: ゲームの状態を変える処理（押す・戻す・研究・時代など）。中身は `src/game/` に分けてある
+  - `rules.js`: 数値・道具・時代・研究の決まり、`mapgen.js`: 地図を作る、`build.js`: マスを押したとき、`sim.js`: 水の流れと人口・資金、`goals.js`: 目標と光らせるマス
 - `src/save.js`: セーブ（localStorage の `aquanetwork_save` と予備、IndexedDB の `aquanetwork`）、書き出し・読み込み
-- `src/appearance.js`: 明るさの設定（localStorage の `aquanetwork_settings`）
-- `src/App.jsx`, `src/components/GridMap.jsx`: 画面
+- `src/appearance.js`: 明るさと数の表記の設定（localStorage の `aquanetwork_settings`）、`src/format.js`: 数の表示
+- `src/App.jsx`: 画面の全体。`src/components/` に部品（`GridMap.jsx` は地図の操作、`MapLayer.jsx` は地図の絵、ほかに道具の列・お知らせ・研究と設定の画面）
 - `public/icon.svg`, `public/apple-touch-icon.png`: アイコン
 - `public/manifest.webmanifest`, `build/sw.template.js`: ホーム画面に追加・オフライン用。`sw.js` はビルドのときに、できたファイルの一覧を書き込んで作る
 - `.github/workflows/pages.yml`: main にプッシュすると、テスト・ビルドして GitHub Pages に公開する
@@ -49,6 +50,7 @@ npm test      # ゲームの計算・セーブ・画面の文のテスト
 
 ## 変更の記録
 
+- v1.8 (2026-12-26): 軽微な修正。
 - v1.7 (2026-12-26): 資金を人口が増えた分に応じて入る形にし、閉じている間の進行をなくした。水源・プラントの値上がり、強化の上限なし、1 手戻す、目標を押すと場所へ動く地図を追加した。目標の場所が光らないことがある不具合を直した。
 - v1.6 (2026-12-26): スキルの決まりに合わせて直した（画面の文の括弧をなくす、科学的表記は 10 万から、アイコンに版を付ける、変更の記録の書き方をそろえる、画面の文のテストを足す）。
 - v1.5 (2026-12-26): 大きな数を科学的表記で表示するようにした（設定で万・億に切り替えられる）。

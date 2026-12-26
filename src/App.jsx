@@ -1,40 +1,28 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import './App.css';
+import { EraRing } from './components/EraRing.jsx';
 import { GridMap } from './components/GridMap';
+import { ResearchDialog } from './components/ResearchDialog.jsx';
+import { SettingsDialog } from './components/SettingsDialog.jsx';
+import { Toast } from './components/Toast.jsx';
+import { Toolbar } from './components/Toolbar.jsx';
 import { Icon } from './icons.jsx';
 import {
-  DISCOVER_COST, ERAS, GOALS, MAX_CITY_LEVEL, NEWLAND_ERA, RESEARCH, RESEARCH_ERA, TICK_MS, TOOLS,
+  DISCOVER_COST, ERAS, GOALS, MAX_CITY_LEVEL, RESEARCH_ERA, TICK_MS, TOOLS,
   blockReason, canClick, fundsPerSec, gameReducer, goalHint, legacyGain, legacyMultiplier, popPerSec,
-  researchCost, toolCost, upgradeCost, visibleTools,
+  toolCost, upgradeCost, visibleTools,
 } from './game.js';
-import { clearSave, exportCode, importCode, loadBackupFromDb, loadGame, requestPersist, saveGame } from './save.js';
-import { applyAppearance, loadAppearance, loadNotation, saveAppearance, saveNotation } from './appearance.js';
+import { loadBackupFromDb, loadGame, requestPersist, saveGame } from './save.js';
+import { applyAppearance, loadAppearance, saveAppearance } from './appearance.js';
+import { fmt, getNotation, rateText, setNotation as saveNumberStyle, short } from './format.js';
 
 const AUTOSAVE_MS = 10000;
 const AWAY_NOTICE_MS = 60 * 1000; // 別のタブにこれより長くいたら、増えた人口をお知らせする
-const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 
 // 起動時に一度だけ読む（StrictMode で初期化が 2 回呼ばれても同じ結果にする）
 // 閉じていた間は進めない（遊んでいる間と、別のタブにいる間だけ進む）
 const loaded = loadGame();
 const initialGame = loaded.game;
-const fmt = n => Math.floor(n).toLocaleString();
-// 大きな数は科学的表記（1.23e7）か万・億・兆で短くする（札からはみ出さないように）
-const numberStyle = { notation: loadNotation() };
-const setNumberStyle = n => {
-  numberStyle.notation = n;
-  saveNotation(n);
-};
-const UNITS = [[1e12, '兆'], [1e8, '億'], [1e4, '万']];
-const short = (n, from = 1e8) => {
-  if (numberStyle.notation === 'sci') return n < Math.min(from, 1e5) ? fmt(n) : n.toExponential(2).replace('e+', 'e');
-  if (n < from) return fmt(n);
-  const [v, u] = UNITS.find(([v]) => n >= v);
-  const x = n / v;
-  return `${x < 100 ? x.toFixed(x < 10 ? 2 : 1) : fmt(x)}${u}`;
-};
-// 1 秒あたりの増え方: 小さいときは小数 1 桁まで
-const rateText = n => (n < 100 ? n.toFixed(1) : short(n, 1e4));
 // 離れていた間に増えた分のお知らせ
 const awayNotice = (before, after) => {
   const pop = Math.floor(after.population - before.population);
@@ -48,41 +36,12 @@ const initialNotice = loaded.corrupted
     ? { icon: 'check', text: '予備のセーブから戻しました' }
     : null;
 
-
-function EraRing({ eraIndex, progress, ready, onEvolve }) {
-  const r = 21;
-  const len = 2 * Math.PI * r;
-  return (
-    <button
-      type="button"
-      className={`era-ring glass${ready ? ' ready' : ''}`}
-      onClick={onEvolve}
-      disabled={!ready}
-      aria-label={ready ? '時代を進める' : `${ERAS[eraIndex].label}`}
-    >
-      <svg viewBox="0 0 52 52" aria-hidden="true">
-        <circle className="ring-bg" cx="26" cy="26" r={r} />
-        <circle
-          className="ring-fill"
-          cx="26"
-          cy="26"
-          r={r}
-          strokeDasharray={`${len * progress} ${len}`}
-          transform="rotate(-90 26 26)"
-        />
-      </svg>
-      {ready ? <Icon name="arrowUp" className="ring-icon" /> : <span className="ring-num">{NUMERALS[eraIndex]}</span>}
-    </button>
-  );
-}
-
 function App() {
   const [game, dispatch] = useReducer(gameReducer, initialGame);
   const [notice, setNotice] = useState(initialNotice);
   const [appearance, setAppearance] = useState(loadAppearance);
-  const [notation, setNotation] = useState(numberStyle.notation);
+  const [notation, setNotation] = useState(getNotation);
   const versionRef = useRef(null);
-  const toastRef = useRef(null);
   const settingsRef = useRef(null);
   const researchRef = useRef(null);
   const dockRef = useRef(null);
@@ -162,21 +121,7 @@ function App() {
     };
   }, []);
 
-  // お知らせ: ダイアログより手前に出すため、ポップオーバーにする
-  useEffect(() => {
-    const el = toastRef.current;
-    if (!notice || !el) return;
-    if (el.showPopover) {
-      try {
-        el.hidePopover();
-      } catch {
-        // 出ていないときは何もしない
-      }
-      el.showPopover();
-    }
-    const id = setTimeout(() => setNotice(null), 4500);
-    return () => clearTimeout(id);
-  }, [notice]);
+  const clearNotice = useCallback(() => setNotice(null), []);
 
   // 明るさ
   useEffect(() => {
@@ -188,7 +133,7 @@ function App() {
   }, [appearance]);
 
   const chooseNotation = n => {
-    setNumberStyle(n);
+    saveNumberStyle(n);
     setNotation(n);
   };
 
@@ -213,38 +158,6 @@ function App() {
     return () => ro.disconnect();
   }, []);
 
-  // 道具の列: 入りきらないときは端をぼかし、ホイールで横に送る。選んだ道具が見えるようにする
-  const toolbarRef = useRef(null);
-  const [toolEdge, setToolEdge] = useState({ left: false, right: false });
-  const updateToolEdge = useCallback(() => {
-    const el = toolbarRef.current;
-    if (!el) return;
-    const left = el.scrollLeft > 2;
-    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
-    setToolEdge(e => (e.left === left && e.right === right ? e : { left, right }));
-  }, []);
-  const toolCount = visibleTools(game).length;
-  useLayoutEffect(() => {
-    const el = toolbarRef.current;
-    if (!el) return;
-    updateToolEdge();
-    const ro = new ResizeObserver(updateToolEdge);
-    ro.observe(el);
-    const onWheel = e => {
-      if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-      e.preventDefault();
-      el.scrollLeft += e.deltaY;
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => {
-      ro.disconnect();
-      el.removeEventListener('wheel', onWheel);
-    };
-  }, [updateToolEdge, toolCount]);
-  useEffect(() => {
-    toolbarRef.current?.querySelector('.tool.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-  }, [game.activeTool]);
-
   // 1 手戻す（Ctrl+Z でも）
   const undo = useCallback(() => {
     if (!gameRef.current.undo?.length) return;
@@ -263,52 +176,6 @@ function App() {
 
   // 目標を押したとき、光っているマスへ地図を寄せる
   const [focusReq, setFocusReq] = useState(null);
-
-  const resetGame = async () => {
-    if (!window.confirm('最初からやり直しますか？ 今の進み具合と予備は消え、元に戻せません')) return;
-    await clearSave();
-    window.location.reload();
-  };
-
-  // 書き出し・読み込み
-  const [importText, setImportText] = useState('');
-  const fileRef = useRef(null);
-  const exportFile = () => {
-    const blob = new Blob([exportCode(gameRef.current)], { type: 'text/plain' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `aquanet-${new Date().toISOString().slice(0, 10)}.txt`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  };
-  const copyCode = async () => {
-    try {
-      await navigator.clipboard.writeText(exportCode(gameRef.current));
-      setNotice({ icon: 'check', text: 'セーブコードをコピーしました' });
-    } catch {
-      setNotice({ text: 'コピーできませんでした', warn: true });
-    }
-  };
-  const importFrom = text => {
-    let next;
-    try {
-      next = importCode(text);
-    } catch {
-      setNotice({ text: '読み込めませんでした', warn: true });
-      return;
-    }
-    if (!window.confirm('今の進み具合を、読み込んだものに置き換えますか？')) return;
-    dispatch({ type: 'load', game: next });
-    saveGame(next);
-    setImportText('');
-    settingsRef.current?.close();
-    setNotice({ icon: 'check', text: '読み込みました' });
-  };
-  const importFile = async e => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (file) importFrom(await file.text());
-  };
 
   const currentEra = ERAS[game.eraIndex];
   const nextEra = ERAS[game.eraIndex + 1];
@@ -351,6 +218,11 @@ function App() {
       text: added.length ? `${added.join('・')}が使えるようになりました` : '新しい時代に入りました',
     });
   };
+
+  const costOf = tool => toolCost(game, tool);
+  const selectTool = useCallback(id => dispatch({ type: 'selectTool', tool: id }), []);
+  const getGame = useCallback(() => gameRef.current, []);
+  const loadInto = useCallback(next => dispatch({ type: 'load', game: next }), []);
 
   const canApply = useCallback((x, y) => canClick(gameRef.current, x, y), []);
   const apply = useCallback((x, y, group) => dispatch({ type: 'click', x, y, group }), []);
@@ -411,7 +283,7 @@ function App() {
               type="button"
               className="card goal-card glass"
               onClick={() => {
-                if (hint.tool) dispatch({ type: 'selectTool', tool: hint.tool });
+                if (hint.tool) selectTool(hint.tool);
                 else if (goal.era) evolve();
                 else if (goal.research) researchRef.current?.showModal();
                 if (hint.cells.length) setFocusReq({ cells: hint.cells, seq: performance.now() });
@@ -466,175 +338,39 @@ function App() {
             </span>
           )}
         </div>
-        <div className={`toolbar glass${toolEdge.left ? ' more-left' : ''}${toolEdge.right ? ' more-right' : ''}`} ref={toolbarRef} onScroll={updateToolEdge}>
-          {visibleTools(game).map(tool => {
-            const cost = toolCost(game, tool);
-            return (
-            <button
-              type="button"
-              key={tool.id}
-              className={`tool${game.activeTool === tool.id ? ' active' : ''}${cost > funds ? ' short' : ''}${hint.tool === tool.id && !hintOnMap ? ' goal-tool' : ''}`}
-              aria-pressed={game.activeTool === tool.id}
-              onClick={() => dispatch({ type: 'selectTool', tool: tool.id })}
-            >
-              <Icon name={tool.id} />
-              <span className="tool-label">{tool.label}</span>
-              <span className="tool-cost">{cost ? short(cost, 1e6) : ''}</span>
-            </button>
-            );
-          })}
-        </div>
+        <Toolbar
+          tools={visibleTools(game)}
+          activeTool={game.activeTool}
+          funds={funds}
+          costOf={costOf}
+          goalTool={hintOnMap ? null : hint.tool}
+          onSelect={selectTool}
+        />
       </footer>
 
-      <div ref={toastRef} className={`toast${notice?.warn ? ' warn' : ''}`} popover="manual" role="status" aria-live="polite">
-        {notice && (
-          <>
-            {notice.icon && <Icon name={notice.icon} className="toast-icon" />}
-            <span className="toast-body">
-              {notice.title && <b>{notice.title}</b>}
-              <span>{notice.text}</span>
-            </span>
-            {notice.reward && (
-              <span className="toast-reward">
-                <Icon name="coin" /> +{short(notice.reward, 1e6)}
-              </span>
-            )}
-          </>
-        )}
-      </div>
+      <Toast notice={notice} onDone={clearNotice} />
 
-      <dialog
-        ref={researchRef}
-        className="settings"
-        onClick={e => {
-          if (e.target === e.currentTarget) e.currentTarget.close();
-        }}
-      >
-        <div className="settings-head">
-          <h2>研究</h2>
-          <button type="button" className="icon-btn" aria-label="閉じる" onClick={() => researchRef.current?.close()}>
-            <Icon name="close" />
-          </button>
-        </div>
-        <section>
-          {eraId >= RESEARCH_ERA ? (
-            <ul className="research-list">
-              {RESEARCH.map(r => {
-                const lv = game.research[r.id];
-                const cost = researchCost(r, lv);
-                const done = lv >= r.max;
-                return (
-                  <li key={r.id} className="research-row">
-                    <span className="research-name">
-                      <b>{r.label}</b>
-                      <span className="research-lv">
-                        {lv}/{r.max}
-                      </span>
-                      <small>{r.desc}</small>
-                    </span>
-                    <button
-                      type="button"
-                      className="plain-btn"
-                      disabled={done || cost > funds}
-                      onClick={() => dispatch({ type: 'research', id: r.id })}
-                    >
-                      {done ? '最大' : (
-                        <>
-                          <Icon name="coin" /> {cost.toLocaleString()}
-                        </>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="research-locked">{ERAS.find(e => e.id === RESEARCH_ERA).label}から</p>
-          )}
-        </section>
-        <section>
-          <h3>
-            新天地 <span className="research-lv">知恵 {game.legacy}・人口 ×{legacyMultiplier(game.legacy).toFixed(1)}</span>
-          </h3>
-          <button type="button" className="plain-btn newland-btn" disabled={gain <= 0} onClick={moveToNewLand}>
-            <Icon name="newland" />
-            {eraId >= NEWLAND_ERA ? `知恵 +${gain} で新天地へ移る` : `${ERAS.find(e => e.id === NEWLAND_ERA).label}から`}
-          </button>
-        </section>
-      </dialog>
+      <ResearchDialog
+        dialogRef={researchRef}
+        eraId={eraId}
+        research={game.research}
+        legacy={game.legacy}
+        funds={funds}
+        gain={gain}
+        onResearch={id => dispatch({ type: 'research', id })}
+        onNewland={moveToNewLand}
+      />
 
-      <dialog
-        ref={settingsRef}
-        className="settings"
-        onClick={e => {
-          if (e.target === e.currentTarget) e.currentTarget.close();
-        }}
-      >
-        <div className="settings-head">
-          <h2>設定</h2>
-          <button type="button" className="icon-btn" aria-label="閉じる" onClick={() => settingsRef.current?.close()}>
-            <Icon name="close" />
-          </button>
-        </div>
-        <section>
-          <h3>明るさ</h3>
-          <div className="seg">
-            {[
-              ['auto', 'auto', '端末に合わせる'],
-              ['light', 'sun', 'ライト'],
-              ['dark', 'moon', 'ダーク'],
-            ].map(([id, icon, label]) => (
-              <button type="button" key={id} aria-pressed={appearance === id} onClick={() => chooseAppearance(id)}>
-                <Icon name={icon} />
-                {label}
-              </button>
-            ))}
-          </div>
-        </section>
-        <section>
-          <h3>大きな数</h3>
-          <div className="seg">
-            {[
-              ['sci', '1.23e7'],
-              ['jp', '1230万'],
-            ].map(([id, label]) => (
-              <button type="button" key={id} aria-pressed={notation === id} onClick={() => chooseNotation(id)}>
-                {label}
-              </button>
-            ))}
-          </div>
-        </section>
-        <section>
-          <h3>進み具合</h3>
-          <div className="save-btns">
-            <button type="button" className="plain-btn" onClick={exportFile}>
-              <Icon name="download" /> ファイルに書き出す
-            </button>
-            <button type="button" className="plain-btn" onClick={copyCode}>
-              <Icon name="copy" /> セーブコードをコピー
-            </button>
-          </div>
-          <textarea
-            className="import-text"
-            rows={3}
-            placeholder="セーブコードを貼り付け"
-            value={importText}
-            onChange={e => setImportText(e.target.value)}
-          />
-          <div className="save-btns">
-            <button type="button" className="plain-btn" disabled={!importText.trim()} onClick={() => importFrom(importText)}>
-              <Icon name="upload" /> コードを読み込む
-            </button>
-            <button type="button" className="plain-btn" onClick={() => fileRef.current?.click()}>
-              <Icon name="upload" /> ファイルから読み込む
-            </button>
-            <input ref={fileRef} type="file" accept=".txt,text/plain,application/json" hidden onChange={importFile} />
-          </div>
-          <button type="button" className="danger-btn" onClick={resetGame}>
-            <Icon name="restart" /> 最初からやり直す
-          </button>
-        </section>
-      </dialog>
+      <SettingsDialog
+        dialogRef={settingsRef}
+        appearance={appearance}
+        onAppearance={chooseAppearance}
+        notation={notation}
+        onNotation={chooseNotation}
+        getGame={getGame}
+        onLoad={loadInto}
+        notify={setNotice}
+      />
     </div>
   );
 }
