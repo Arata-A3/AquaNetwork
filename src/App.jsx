@@ -192,6 +192,9 @@ function App() {
   const goalProgress = goal?.progress?.(game);
   const hint = useMemo(() => goalHint(game), [game]);
   const hintOnMap = hint.tool === null || hint.tool === game.activeTool;
+  // 初めて遊ぶ人への案内（新天地へ移ったあとは出さない）
+  const guiding = (game.runs ?? 0) === 0 && game.legacy === 0 && Boolean(goal?.guide);
+  const guide = guiding && hintOnMap ? { text: goal.guide, trace: goal.trace } : null;
 
   const eraId = currentEra.id;
   const showResearch = eraId >= RESEARCH_ERA || game.legacy > 0;
@@ -258,6 +261,7 @@ function App() {
         focusReq={focusReq}
         goalSeq={goalSeq}
         gainOf={gainOf}
+        guide={guide}
       />
 
       <header className="hud-top">
@@ -333,6 +337,11 @@ function App() {
       </header>
 
       <footer className="dock" ref={dockRef}>
+        {guiding && !hintOnMap && (
+          <div className="dock-guide" role="note">
+            下の光っている道具を選びましょう
+          </div>
+        )}
         <div className="hint glass">
           {activeTool && <b>{activeTool.label}</b>}
           <span className="hint-desc">{activeTool?.desc}</span>

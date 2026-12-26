@@ -97,9 +97,10 @@ export function goalHint(game) {
 }
 
 export const GOALS = [
-  { label: '水路で水源から水を引く', reward: 30, hint: pipeTo, ...counter(c => c.facility === 'channel' && c.waterLevel > 0, 1) },
-  { label: '都市に水を届ける', reward: 50, hint: cityAt, ...counter(c => c.facility === 'city' && c.fed, 1) },
-  { label: '霧のマスを開拓する', reward: 30, hint: frontier, ...counter(() => true, 37) },
+  // guide: 初めて遊ぶ人に、地図の上の吹き出しで出す案内。trace は水源からなぞる手の動きを見せる
+  { label: '水路で水源から水を引く', reward: 30, hint: pipeTo, guide: '水は高い所から低い所へ流れます。水源から光るマスへ、なぞって水路を引きましょう', trace: true, ...counter(c => c.facility === 'channel' && c.waterLevel > 0, 1) },
+  { label: '都市に水を届ける', reward: 50, hint: cityAt, guide: '水の来ている光るマスに都市を建てると、人口が増えます', ...counter(c => c.facility === 'city' && c.fed, 1) },
+  { label: '霧のマスを開拓する', reward: 30, hint: frontier, guide: '霧のマスを押すと、資金を払って開拓できます', ...counter(() => true, 37) },
   { label: '森の隣に都市を建てる', reward: 80, hint: cityByForest, check: g => g.map.flat().some(c => c.discovered && c.facility === 'city' && nextToForest(g.map, c)) },
   { label: '3 つの都市に水を届ける', reward: 150, hint: cityAt, ...counter(c => c.facility === 'city' && c.fed, 3) },
   { label: '人口を毎秒 5 人増やす', reward: 200, hint: cityAt, ...rate(5) },

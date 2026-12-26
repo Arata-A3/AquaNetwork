@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TICK_MS } from '../game.js';
 import { Icon } from '../icons.jsx';
 import { short } from '../format.js';
@@ -51,7 +51,33 @@ const FLOAT_EVERY = 10; // 都市ごとに、この回数の流れに 1 回、�
 const FLOAT_MAX = 16;
 
 // 地図の表示と、なぞって置く・ドラッグで動かす・拡大縮小を受け持つ（状態と計算は game.js）
-export function GridMap({ map, activeTool, targets, canApply, onApply, onTap, canUndo, onUndo, focusReq, goalSeq, gainOf }) {
+// 案内の吹き出しを付ける位置: 光るマスのうち画面の真ん中に近いもの。なぞる手は水源からいちばん近い光るマスへ動かす
+// 光るマス全体の上端と下端も返す（吹き出しでマスを隠さないように）
+function guidePoints(map, targets, view, trace) {
+  if (!targets?.length) return null;
+  const at = ({ x, y }) => {
+    const c = map[y][x];
+    const [px, py] = topOf(x, y, c.discovered ? c.elevation : 0);
+    return { x: view.x + view.zoom * (px - (VIEW.x + VIEW.w / 2)), y: view.y + view.zoom * (py - (VIEW.y + VIEW.h / 2)) };
+  };
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const near = (list, p) => list.reduce((a, b) => (dist(b, p) < dist(a, p) ? b : a));
+  const pts = targets.map(at);
+  const src = trace ? map.flat().find(c => c.discovered && c.facility === 'source') : null;
+  let path = null;
+  if (src) {
+    const cell = near(targets, src);
+    const next = { x: 2 * cell.x - src.x, y: 2 * cell.y - src.y };
+    path = [src, cell, map[next.y]?.[next.x] ? next : cell].map(at);
+  }
+  const anchor = path ? path[1] : near(pts, { x: 0, y: 0 });
+  // 吹き出しを付けるのは、真ん中の光るマスの近くの分だけ（遠くの光るマスは隠してもよい）
+  const close = [...pts, ...(path ?? [])].filter(p => dist(p, anchor) < 120 * view.zoom);
+  const ys = close.map(p => p.y);
+  return { anchor, path, top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
+export function GridMap({ map, activeTool, targets, canApply, onApply, onTap, canUndo, onUndo, focusReq, goalSeq, gainOf, guide }) {
   const wrapperRef = useRef(null);
   const [view, setView] = useState({ x: 0, y: 0, zoom: 1 });
   const [hover, setHover] = useState(null);
@@ -63,6 +89,13 @@ export function GridMap({ map, activeTool, targets, canApply, onApply, onTap, ca
   const pointers = useRef(new Map()); // 押している指（pointerId → 位置）
   const gesture = useRef(null); // 今の操作（なぞる・ドラッグ・2 本指）
   const viewRef = useRef(view); // 操作を始めたときの位置を取るため
+  const [size, setSize] = useState({ w: 0, h: 0 }); // 地図の枠の大きさ（案内の吹き出しを枠に収めるため）
+  useLayoutEffect(() => {
+    const el = wrapperRef.current;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   useEffect(() => {
     viewRef.current = view;
   }, [view]);
@@ -306,6 +339,39 @@ export function GridMap({ map, activeTool, targets, canApply, onApply, onTap, ca
     }
   }
 
+  // 案内の吹き出し。マスの上に出し、画面の上のほうなら下に出す。枠からはみ出さないようにする
+  let guideEl = null;
+  const gp = guide && size.w ? guidePoints(map, targets, view, guide.trace) : null;
+  if (gp) {
+    const half = Math.min(150, size.w / 2 - 12);
+    const left = clamp(size.w / 2 + gp.anchor.x, half + 8, size.w - half - 8);
+    const top = size.h / 2 + gp.top - 20 * view.zoom - 10;
+    const bottom = size.h / 2 + gp.bottom + 24 * view.zoom + 10;
+    const below = top < size.h * 0.3;
+    const [a, b, c] = gp.path ?? [];
+    guideEl = (
+      <>
+        {gp.path && (
+          <span
+            className="guide-finger"
+            aria-hidden="true"
+            style={{
+              left: size.w / 2, top: size.h / 2,
+              '--x0': `${a.x}px`, '--y0': `${a.y}px`, '--x1': `${b.x}px`, '--y1': `${b.y}px`, '--x2': `${c.x}px`, '--y2': `${c.y}px`,
+            }}
+          />
+        )}
+        <div
+          className={`guide-bubble${below ? ' below' : ''}`}
+          role="note"
+          style={{ left, top: below ? bottom : top, maxWidth: half * 2, '--tail': `${size.w / 2 + gp.anchor.x - left}px` }}
+        >
+          {guide.text}
+        </div>
+      </>
+    );
+  }
+
   return (
     <div
       ref={wrapperRef}
@@ -324,6 +390,8 @@ export function GridMap({ map, activeTool, targets, canApply, onApply, onTap, ca
           <FxLayer fx={fx} />
         </svg>
       </div>
+
+      {guideEl}
 
       <div className="map-controls" onPointerDown={e => e.stopPropagation()}>
         <button type="button" className="glass" aria-label="1 手戻す" disabled={!canUndo} onClick={onUndo}>

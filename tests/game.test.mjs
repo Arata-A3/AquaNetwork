@@ -482,3 +482,8 @@ test('都市ごとの増え方を足すと、1 回の流れで増える人口と
   const sum = fed.reduce((a, c) => a + gainOfCity(next, c), 0);
   assert.ok(Math.abs(next.population - g.population - sum) < 1e-9);
 });
+
+test('最初の案内は最初の 3 つの目標にだけあり、最初の目標の案内の光るマスがある', () => {
+  assert.deepEqual(GOALS.map((gl, i) => [i, Boolean(gl.guide)]).filter(([, v]) => v).map(([i]) => i), [0, 1, 2]);
+  for (let i = 0; i < 10; i++) assert.ok(goalHint(makeDefaultGame()).cells.length > 0);
+});
