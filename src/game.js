@@ -9,6 +9,7 @@ export * from './game/mapgen.js';
 export * from './game/build.js';
 export * from './game/sim.js';
 export * from './game/goals.js';
+export * from './game/events.js';
 
 const UNDO_LIMIT = 30; // 戻せる操作の数
 
@@ -47,7 +48,7 @@ function baseReducer(game, action) {
     }
     case 'load':
       // 読み込んだセーブに置き換える（お知らせ用の項目は今のものを外す）
-      return { ...action.game, goalDone: null, gainLog: [], undo: [] };
+      return { ...action.game, goalDone: null, eventNews: null, gainLog: [], undo: [] };
     case 'selectTool': {
       const tool = TOOLS.find(t => t.id === action.tool);
       if (!tool || tool.reqEra > ERAS[game.eraIndex].id) return game;

@@ -1,6 +1,6 @@
 // セーブ。localStorage（主）と IndexedDB（副）に同じものを書き、予備も残す。このゲーム専用のキーだけを使う
 import {
-  ERAS, FACILITIES, GOALS_ADDED, GOALS_ADDED_AT, GROW_TICKS, LANDS, MAP_SIZE, MAX_CITY_LEVEL, MAX_ELEVATION, RESEARCH, TERRAINS, TOOLS,
+  ERAS, EVENTS, FACILITIES, FIRST_EVENT_IN, GOALS_ADDED, GOALS_ADDED_AT, GROW_TICKS, LANDS, MAP_SIZE, MAX_CITY_LEVEL, MAX_ELEVATION, RESEARCH, TERRAINS, TOOLS,
   capacity, goalsOf, landGoalIndex, makeDefaultGame,
 } from './game.js';
 
@@ -66,9 +66,10 @@ async function idbGet(key) {
 }
 
 const toJson = game => {
-  const { population, funds, eraIndex, activeTool, map, goalIndex, research, legacy, runs, land } = game;
+  const { population, funds, eraIndex, activeTool, map, goalIndex, research, legacy, runs, land, event, eventIn, seed } = game;
   return JSON.stringify({
     saveVersion: SAVE_VERSION, appVersion: APP_VERSION, population, funds, eraIndex, activeTool, map, goalIndex, research, legacy, runs, land,
+    event, eventIn, seed,
     savedAt: Date.now(),
   });
 };
@@ -155,6 +156,11 @@ function parseSave(raw) {
   // v1.12 までのセーブ: 土地の目標を入れた並びの番号に直す
   if (version < 6) goalIndex = landGoalIndex(game.land, goalIndex);
   game.goalIndex = Math.min(goalsOf(game.land).length, goalIndex);
+  // 出来事（無い前の版のセーブは初期値のまま）
+  const ev = EVENTS.find(e => e.id === p.event?.id && e.ticks);
+  game.event = ev ? { id: ev.id, left: Math.min(ev.ticks, Math.max(1, Math.floor(num(p.event.left, 1)))) } : null;
+  game.eventIn = Math.min(FIRST_EVENT_IN * 2, Math.max(1, Math.floor(num(p.eventIn, FIRST_EVENT_IN))));
+  if (Number.isInteger(p.seed) && p.seed >= 0) game.seed = p.seed >>> 0;
   return { game, appVersion: p.appVersion };
 }
 

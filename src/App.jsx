@@ -10,7 +10,7 @@ import { Toolbar } from './components/Toolbar.jsx';
 import { Icon } from './icons.jsx';
 import {
   ERAS, MAX_CITY_LEVEL, RESEARCH_ERA, TICK_MS, TOOLS,
-  blockReason, canClick, cityGain, currentGoal, discoverCost, fundsPerSec, gameReducer, goalHint, landChoices, landOf, legacyGain, legacyMultiplier, popPerSec,
+  EVENTS, blockReason, canClick, cityGain, currentGoal, discoverCost, eventOf, fundsPerSec, gameReducer, goalHint, landChoices, landOf, legacyGain, legacyMultiplier, popPerSec,
   toolCost, upgradeCost, visibleTools,
 } from './game.js';
 import { loadBackupFromDb, loadGame, requestPersist, saveGame } from './save.js';
@@ -93,6 +93,19 @@ function App() {
     setCoinReq({ from: '.toast-reward', to: '.funds-card .icon', seq: goalSeq });
   }, [goalSeq]);
   const [eraFx, setEraFx] = useState(null);
+
+  // 出来事が起きたらお知らせする
+  const eventSeq = game.eventSeq;
+  useEffect(() => {
+    const news = gameRef.current.eventNews;
+    if (!eventSeq || !news) return;
+    const e = EVENTS.find(v => v.id === news.id);
+    if (!e) return;
+    setNotice({
+      icon: e.icon, title: e.label, warn: !e.good,
+      text: news.funds ? `${e.text}。資金 +${short(news.funds, 1e6)}` : e.text,
+    });
+  }, [eventSeq]);
 
   // 主にも予備にも無かったときは、副から探して戻す。ブラウザに保存を消さないよう頼む
   useEffect(() => {
@@ -208,6 +221,7 @@ function App() {
 
   const land = landOf(game);
   const lands = landChoices(game);
+  const event = eventOf(game);
   const moveToNewLand = to => {
     if (gain <= 0) return;
     if (!window.confirm(`${to.label}へ移りますか？ 地図・人口・資金・時代・研究は最初からになり、知恵 +${gain} を持っていきます`)) return;
@@ -248,7 +262,8 @@ function App() {
   }, []);
 
   return (
-    <div className="app" ref={appRef} data-land={land.id}>
+    <div className="app" ref={appRef} data-land={land.id} data-event={event?.id}>
+      {event && <div className="weather" aria-hidden="true" />}
       <GridMap
         map={game.map}
         activeTool={game.activeTool}
@@ -317,6 +332,14 @@ function App() {
                 <Icon name="coin" /> +{short(goal.reward, 1e6)}
               </span>
             </button>
+          )}
+          {event && (
+            <div className={`card event-card glass${event.good ? '' : ' bad'}`}>
+              <Icon name={event.icon} />
+              <b>{event.label}</b>
+              <span className="event-text">{event.effect}</span>
+              <span className="event-left">あと {Math.ceil((game.event.left * TICK_MS) / 1000)} 秒</span>
+            </div>
           )}
         </div>
         <div className="hud-right">

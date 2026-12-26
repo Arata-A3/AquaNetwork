@@ -1,5 +1,6 @@
 // 新しい地図とゲームの初期状態を作る
 import { MAP_SIZE, MAX_ELEVATION, RESEARCH, makeCell, neighborsOf } from './rules.js';
+import { FIRST_EVENT_IN } from './events.js';
 
 const START = 10; // 最初の水源の位置（x, y とも）
 const inStartArea = (x, y) => x >= 8 && x <= 13 && y >= 8 && y <= 13;
@@ -118,6 +119,11 @@ export function makeDefaultGame(rand = Math.random, land = 'meadow') {
     research: Object.fromEntries(RESEARCH.map(r => [r.id, 0])),
     legacy: 0, // 新天地へ移ってためた知恵
     runs: 0, // 新天地へ移った回数
+    event: null, // 続いている出来事 { id, left: 残りの回数 }
+    eventIn: FIRST_EVENT_IN, // 次の出来事までの回数
+    seed: Math.floor(rand() * 4294967296) >>> 0, // 出来事を選ぶ数
+    eventSeq: 0, // 出来事が起きた回数（お知らせ用）
+    eventNews: null, // 直前に起きた出来事（お知らせ用。保存しない）
     goalDone: null, // 直前に達成した目標（お知らせ用。保存しない）
     gainLog: [], // 直近の流れごとの人口の増え方（保存しない）
     undo: [], // 戻せる操作（保存しない）

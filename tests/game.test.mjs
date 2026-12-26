@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FUNDS_PER_GAIN, GOALS as BASE_GOALS, goalsOf, cityGain as gainOfCity, GROW_TICKS, MAP_SIZE, MAX_CITY_LEVEL, RESEARCH, TICK_MS, advance, blockReason, canClick, gameReducer, goalHint,
-  LANDS, landChoices, legacyGain, makeDefaultGame, researchCost, toolCost, TOOLS, upgradeCost,
+  EVENTS, LANDS, landChoices, legacyGain, makeDefaultGame, stepEvent, tick, researchCost, toolCost, TOOLS, upgradeCost,
 } from '../src/game.js';
 
 // 草原の目標の並び（土地の目標が入っている）
@@ -532,4 +532,44 @@ test('島は 120 マス開拓できるだけの陸地がある', () => {
     const g = makeDefaultGame(Math.random, 'island');
     assert.ok(g.map.flat().filter(c => c.terrain !== 'river' && c.terrain !== 'lake').length >= 130);
   }
+});
+
+test('出来事は第二紀から、決まった回数ごとに起きる', () => {
+  const g0 = { ...blank(0), eventIn: 1 };
+  assert.equal(stepEvent(g0, 0).event, null);
+  assert.equal(stepEvent(g0, 0).eventSeq, g0.eventSeq);
+  let g = { ...blank(1), eventIn: 3, seed: 42 };
+  g = stepEvent(stepEvent(g, 0), 0);
+  assert.equal(g.eventSeq, 0);
+  g = stepEvent(g, 0);
+  assert.equal(g.eventSeq, 1);
+  assert.ok(EVENTS.some(e => e.id === g.eventNews.id));
+  assert.ok(g.eventIn >= 600 && g.eventIn <= 1200);
+  // 同じ数からは同じ出来事
+  assert.deepEqual(stepEvent({ ...blank(1), eventIn: 1, seed: 42 }, 0).eventNews, g.eventNews);
+  // 続いている出来事は回数が尽きると終わる
+  const e = stepEvent({ ...g, event: { id: 'rain', left: 1 } }, 0);
+  assert.equal(e.event, null);
+});
+
+test('出来事の効き目: 干ばつは蒸発、豊作と寒波は人口、大雨は水、旅の商人は資金', () => {
+  const g = blank(1);
+  put(g, 3, 3, 'channel', 0, { waterLevel: 1 });
+  const dry = w => tick({ ...g, event: w }).map[3][3].waterLevel;
+  assert.ok(Math.abs((1 - dry({ id: 'drought', left: 9 })) - 2 * (1 - dry(null))) < 1e-9);
+  assert.ok(dry({ id: 'rain', left: 9 }) > dry(null));
+  const city = { ...g.map[3][3], facility: 'city', elevation: 0, level: 0, big: false };
+  assert.ok(Math.abs(gainOfCity({ ...g, event: { id: 'harvest', left: 9 } }, city) - 1.5 * gainOfCity(g, city)) < 1e-9);
+  assert.ok(Math.abs(gainOfCity({ ...g, event: { id: 'cold', left: 9 } }, city) - 0.7 * gainOfCity(g, city)) < 1e-9);
+  // 旅の商人は続かず、すぐに資金が入る
+  let t = { ...blank(1, 0), eventIn: 1 };
+  for (let s = 0; s < 500; s++) {
+    const n = stepEvent({ ...t, seed: s }, 10);
+    if (n.eventNews.id === 'trader') {
+      assert.equal(n.event, null);
+      assert.equal(n.funds, 600);
+      return;
+    }
+  }
+  assert.fail('旅の商人が起きない');
 });

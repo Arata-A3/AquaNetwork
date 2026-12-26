@@ -158,3 +158,18 @@ test('やり直しで主・予備・壊れた分を全部消す', async () => {
   await clearSave();
   assert.equal([...store.keys()].filter(k => k.startsWith(SAVE_KEY)).length, 0);
 });
+
+test('続いている出来事と次の出来事までの回数を保存し、おかしな値は直す', () => {
+  const g = makeDefaultGame();
+  g.event = { id: 'drought', left: 50 };
+  g.eventIn = 321;
+  g.seed = 12345;
+  const back = importCode(exportCode(g));
+  assert.deepEqual(back.event, { id: 'drought', left: 50 });
+  assert.equal(back.eventIn, 321);
+  assert.equal(back.seed, 12345);
+  const bad = JSON.stringify({ saveVersion: 6, population: 1, funds: 1, map: makeDefaultGame().map, event: { id: 'trader', left: 5 }, eventIn: -3 });
+  const b = importCode(bad);
+  assert.equal(b.event, null);
+  assert.equal(b.eventIn, 1);
+});

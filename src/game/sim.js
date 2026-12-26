@@ -3,6 +3,7 @@ import {
   ERAS, FUNDS_PER_GAIN, GROW_TICKS, LEVEL_MULTIPLIER, LIFTS, MAP_SIZE, RAIN_RADIUS, RAIN_TARGETS, RECEIVERS, SENDERS, TICK_MS, WATER_REFILL,
   capacity, copyMap, flowHeight, inMap, isWater, landOf, legacyMultiplier, level, neighborsOf, nextToForest,
 } from './rules.js';
+import { eventEvap, eventGain, eventRain, stepEvent } from './events.js';
 
 // 別のタブにいた間に進める上限（12 時間分）
 export const MAX_CATCHUP_TICKS = Math.round((12 * 60 * 60 * 1000) / TICK_MS);
@@ -33,7 +34,7 @@ export function cityGain(game, c, map = game.map) {
   const big = c.big ? BIG_CITY_MULTIPLIER + 0.5 * level(game, 'metro') : 1;
   const land = landOf(game);
   return (1 + c.elevation * land.elev) * land.gain * big * (nextToForest(map, c) ? FOREST_BONUS : 1) * LEVEL_MULTIPLIER ** c.level *
-    legacyMultiplier(game.legacy ?? 0);
+    legacyMultiplier(game.legacy ?? 0) * eventGain(game);
 }
 
 // 水が 1 回流れる
@@ -67,6 +68,14 @@ export function tick(game) {
     }
   }
 
+  // 大雨: 水路や都市などに水が増える
+  const rain = eventRain(game);
+  if (rain > 0) {
+    for (const t of map.flat()) {
+      if (t.discovered && RAIN_TARGETS.includes(t.facility)) t.waterLevel = Math.min(capacity(t), t.waterLevel + rain);
+    }
+  }
+
   const changes = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(0));
 
   for (let y = 0; y < MAP_SIZE; y++) {
@@ -91,7 +100,7 @@ export function tick(game) {
     }
   }
 
-  const evaporation = (0.1 - 0.02 * level(game, 'cover')) * landOf(game).evap;
+  const evaporation = (0.1 - 0.02 * level(game, 'cover')) * landOf(game).evap * eventEvap(game);
   // 送水塔: 流れたあとの水を、すべての送水塔で分け合う
   const hubs = map.flat().filter(c => c.discovered && c.facility === 'hub');
   if (hubs.length > 1) {
@@ -124,7 +133,8 @@ export function tick(game) {
 
   const gainLog = [...game.gainLog, gained].slice(-RATE_WINDOW);
   const income = gained * fundsRate(game);
-  return { ...game, map, population: game.population + gained, funds: game.funds + income, gainLog };
+  const next = { ...game, map, population: game.population + gained, funds: game.funds + income, gainLog };
+  return stepEvent(next, fundsPerSec(next));
 }
 
 // n 回分進める。多いときは SIM_LIMIT 回だけ計算し、残りは直近の増え方の平均で足す
@@ -143,7 +153,8 @@ export function advance(game, n) {
     // 残りの回数 r: 人口は平均の増え方で増え、資金は増えた人口に応じて入る
     const avg = recent.reduce((a, b) => a + b, 0) / recent.length;
     const r = total - sim;
-    g = { ...g, population: g.population + avg * r, funds: g.funds + avg * r * fundsRate(g) };
+    // 続いていた出来事はそこで終わり、次の出来事までの回数だけ減らす
+    g = { ...g, population: g.population + avg * r, funds: g.funds + avg * r * fundsRate(g), event: null, eventIn: Math.max(1, (g.eventIn ?? 1) - r) };
   }
   return g;
 }

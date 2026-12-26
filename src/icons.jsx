@@ -41,6 +41,8 @@ const ICON_PATHS = {
   auto: 'M4 5h16v11H4zM9 20h6M12 16v4',
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
   forest: 'M12 3l5 8h-3l4 6H6l4-6H7zM12 17v4',
+  wheat: 'M12 22V9M12 9c-3 0-4-3-4-6 3 0 4 3 4 6zM12 9c3 0 4-3 4-6-3 0-4 3-4 6zM12 15c-3 0-4-3-4-5 3 0 4 2 4 5zM12 15c3 0 4-3 4-5-3 0-4 2-4 5z',
+  snow: 'M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5',
 };
 
 export function Icon({ name, className = 'icon' }) {

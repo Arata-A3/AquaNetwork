@@ -946,3 +946,60 @@
   border-top-color: var(--accent);
   transform: translateX(-50%);
 }
+
+/* 出来事: 続いている間だけ出す札と、地図の上の空模様 */
+.event-card {
+  font-size: 0.8rem;
+  padding: 5px 14px;
+  color: var(--good);
+}
+
+.event-card.bad {
+  color: var(--danger);
+}
+
+.event-card .event-text {
+  color: var(--text);
+}
+
+.event-card .event-left {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.weather {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+[data-event='rain'] .weather {
+  background:
+    repeating-linear-gradient(105deg, transparent 0 22px, rgb(140 190 240 / 0.28) 22px 23px, transparent 23px 47px),
+    rgb(40 70 110 / 0.12);
+  background-size: 120px 120px, auto;
+  animation: weather-rain 0.6s linear infinite;
+}
+
+@keyframes weather-rain {
+  to { background-position: -32px 120px, 0 0; }
+}
+
+[data-event='drought'] .weather {
+  background: radial-gradient(circle at 80% 0%, rgb(255 190 80 / 0.35), rgb(255 150 60 / 0.12) 60%);
+}
+
+[data-event='cold'] .weather {
+  background: linear-gradient(rgb(200 225 255 / 0.25), rgb(170 200 240 / 0.1));
+}
+
+[data-event='harvest'] .weather {
+  background: radial-gradient(circle at 50% 100%, rgb(255 220 100 / 0.18), transparent 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-event='rain'] .weather { animation: none; }
+}
