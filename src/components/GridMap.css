@@ -273,6 +273,11 @@
   z-index: 5;
 }
 
+.map-controls button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .map-controls button {
   width: 42px;
   height: 42px;
@@ -300,14 +305,23 @@
 }
 
 /* 都市の強化の段階 */
+.city-level {
+  opacity: 0.85;
+}
 .city-level circle {
   fill: var(--accent);
   stroke: var(--panel-solid);
-  stroke-width: 1.5;
+  stroke-width: 1;
+}
+.city-level.l2 text {
+  font-size: 6.5px;
+}
+.city-level.l3 text {
+  font-size: 5.5px;
 }
 .city-level text {
   fill: var(--on-accent);
-  font-size: 10px;
+  font-size: 7.5px;
   font-weight: 700;
   text-anchor: middle;
   pointer-events: none;

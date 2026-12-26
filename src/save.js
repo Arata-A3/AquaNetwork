@@ -131,7 +131,7 @@ function sanitizeMap(map) {
 }
 
 // セーブの文字列から game を作る。読めなければ投げる
-function parseSave(raw, now = Date.now()) {
+function parseSave(raw) {
   const p = JSON.parse(raw);
   if (!p || typeof p !== 'object') throw new Error('invalid save');
   const map = sanitizeMap(p.map);
@@ -151,20 +151,18 @@ function parseSave(raw, now = Date.now()) {
   for (const r of RESEARCH) game.research[r.id] = Math.min(r.max, Math.max(0, Math.floor(num(p.research?.[r.id], 0))));
   game.legacy = Math.max(0, Math.floor(num(p.legacy, 0)));
   game.runs = Math.max(0, Math.floor(num(p.runs, 0)));
-  const savedAt = num(p.savedAt, now);
-  return { game, awayMs: Math.max(0, now - savedAt), appVersion: p.appVersion };
+  return { game, appVersion: p.appVersion };
 }
 
 // 起動時に呼ぶ。主 → 予備の順に探す。どちらも無ければ初期状態（副は loadBackupFromDb で別に探す）
-// awayMs: 前に保存してから過ぎた時間（閉じていた間の分を進めるため。分からなければ 0）
-export function loadGame(now = Date.now()) {
+export function loadGame() {
   const raw = lsGet(SAVE_KEY);
   let corrupted = false;
   if (raw) {
     try {
-      const r = parseSave(raw, now);
+      const r = parseSave(raw);
       if (r.appVersion !== APP_VERSION) lsSet(BEFORE_UPDATE_KEY, raw);
-      return { game: r.game, corrupted: false, restored: false, fresh: false, awayMs: r.awayMs };
+      return { game: r.game, corrupted: false, restored: false, fresh: false };
     } catch (err) {
       console.error(err);
       lsSet(CORRUPTED_KEY, raw);
@@ -173,24 +171,24 @@ export function loadGame(now = Date.now()) {
   }
   for (const b of readBackups()) {
     try {
-      const r = parseSave(b.data, now);
+      const r = parseSave(b.data);
       lsSet(SAVE_KEY, b.data);
-      return { game: r.game, corrupted: false, restored: true, fresh: false, awayMs: r.awayMs };
+      return { game: r.game, corrupted: false, restored: true, fresh: false };
     } catch {
       // 次の予備を試す
     }
   }
-  return { game: makeDefaultGame(), corrupted, restored: false, fresh: true, awayMs: 0 };
+  return { game: makeDefaultGame(), corrupted, restored: false, fresh: true };
 }
 
 // 主にも予備にも無かったとき、副（IndexedDB）から探す。見つからなければ null
-export async function loadBackupFromDb(now = Date.now()) {
+export async function loadBackupFromDb() {
   try {
     const candidates = [await idbGet('main'), ...((await idbGet('backup')) || []).map(b => b?.data)];
     for (const raw of candidates) {
       if (typeof raw !== 'string') continue;
       try {
-        const r = parseSave(raw, now);
+        const r = parseSave(raw);
         lsSet(SAVE_KEY, raw);
         return r;
       } catch {

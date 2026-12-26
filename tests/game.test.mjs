@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  FUNDS_PER_POP, GOALS, GROW_TICKS, MAP_SIZE, MAX_CITY_LEVEL, RESEARCH, TICK_MS, advance, blockReason, canClick, gameReducer, goalHint,
-  legacyGain, makeDefaultGame, researchCost, upgradeCost,
+  FUNDS_PER_GAIN, GOALS, GROW_TICKS, MAP_SIZE, MAX_CITY_LEVEL, RESEARCH, TICK_MS, advance, blockReason, canClick, gameReducer, goalHint,
+  legacyGain, makeDefaultGame, researchCost, toolCost, TOOLS, upgradeCost,
 } from '../src/game.js';
 
 // 全部開拓済み・標高 0・何も置いていない地図から始める（eraIndex: 0 = 第一紀）
@@ -247,10 +247,14 @@ test('建てると資金が減り、人口は減らない', () => {
   assert.equal(blockReason({ ...g, funds: 10, activeTool: 'city' }, 4, 4), '資金が足りません');
 });
 
-test('資金は人口に応じて入る', () => {
-  const g = { ...blank(0, 0), population: 1000 };
+test('資金は増えた人口に応じて入り、人口が多いだけでは入らない', () => {
+  assert.equal(run({ ...blank(0, 0), population: 1000 }, 10).funds, 0);
+  const g = blank(0, 0);
+  put(g, 1, 1, 'source', 4);
+  put(g, 2, 1, 'city', 0);
   const r = run(g, 10);
-  assert.ok(Math.abs(r.funds - 1000 * FUNDS_PER_POP * (TICK_MS / 1000) * 10) < 1e-9);
+  assert.ok(r.population > 0);
+  assert.ok(Math.abs(r.funds - r.population * FUNDS_PER_GAIN) < 1e-9);
 });
 
 test('長い時間をまとめて進めても、資金は 1 回ずつ流したのに近い', () => {
@@ -274,7 +278,7 @@ const cityGain = (g, extra = {}) => {
   return run(a, 10).population - a.population;
 };
 
-test('強化した都市は 1 段ごとに増え方が 1.5 倍、値段は 4 倍になる', () => {
+test('強化した都市は 1 段ごとに増え方が 1.5 倍、値段は 3 倍になる', () => {
   const base = cityGain(blank(0, 0));
   assert.ok(Math.abs(cityGain(blank(0, 0), { level: 2 }) - base * 2.25) < 1e-9);
   let g = blank(1, 1e6);
@@ -282,7 +286,7 @@ test('強化した都市は 1 段ごとに増え方が 1.5 倍、値段は 4 倍
   g = click(g, 'upgrade', 2, 2);
   assert.equal(g.map[2][2].level, 1);
   assert.equal(g.funds, 1e6 - upgradeCost(g, 0));
-  assert.equal(upgradeCost(g, 1), upgradeCost(g, 0) * 4);
+  assert.equal(upgradeCost(g, 1), upgradeCost(g, 0) * 3);
   // 都市でないマス・最大の都市は強化できない
   assert.equal(click(g, 'upgrade', 3, 3).funds, g.funds);
   put(g, 4, 4, 'city', 0, { level: MAX_CITY_LEVEL });
@@ -304,9 +308,12 @@ test('研究は第二紀から、資金を払って段階を上げる', () => {
 });
 
 test('交易で資金が多く入り、湧き水で水源の水が増える', () => {
-  const g = { ...blank(1, 0), population: 1000 };
-  const plain = run(g, 1).funds;
-  const traded = run({ ...g, research: { ...g.research, trade: 2 } }, 1).funds;
+  const g = blank(1, 0);
+  put(g, 1, 1, 'source', 4);
+  put(g, 2, 1, 'city', 0);
+  const plain = run(g, 10).funds;
+  const traded = run({ ...g, research: { ...g.research, trade: 2 } }, 10).funds;
+  assert.ok(plain > 0);
   assert.ok(Math.abs(traded - plain * 1.5) < 1e-9);
   const w = blank(1, 0);
   put(w, 1, 1, 'source', 0, { waterLevel: 0 });
@@ -349,4 +356,49 @@ test('新天地へ移ると最初からになり、知恵で人口の増え方�
   // もらえる知恵が無ければ移れない
   const early = blank(1);
   assert.equal(gameReducer(early, { type: 'newland' }), early);
+});
+
+test('水源は 2 つ目から置くたびに値上がりする', () => {
+  const tool = TOOLS.find(t => t.id === 'source');
+  let g = blank(1, 1e6);
+  assert.equal(toolCost(g, tool), tool.cost);
+  g = click(g, 'source', 1, 1);
+  assert.equal(toolCost(g, tool), tool.cost);
+  g = click(g, 'source', 5, 5);
+  assert.equal(toolCost(g, tool), Math.round(tool.cost * 1.8));
+  // 次の 1 つは今の値段で引かれる
+  assert.equal(click(g, 'source', 9, 9).funds, g.funds - toolCost(g, tool));
+});
+
+test('1 手戻すと、置いた物が消えて費用が戻る。なぞって置いた分はまとめて戻る', () => {
+  const g = gameReducer(blank(), { type: 'selectTool', tool: 'channel' });
+  let a = gameReducer(g, { type: 'click', x: 1, y: 1, group: 1 });
+  a = gameReducer(a, { type: 'click', x: 2, y: 1, group: 1 });
+  a = gameReducer(a, { type: 'click', x: 3, y: 1, group: 2 });
+  assert.equal(a.funds, g.funds - 30);
+  let b = gameReducer(a, { type: 'undo' });
+  assert.equal(b.map[1][3].facility, null);
+  assert.equal(b.map[1][2].facility, 'channel');
+  assert.equal(b.funds, g.funds - 20);
+  b = gameReducer(b, { type: 'undo' });
+  assert.equal(b.map[1][1].facility, null);
+  assert.equal(b.map[1][2].facility, null);
+  assert.equal(b.funds, g.funds);
+  // 戻すものが無ければ何もしない
+  assert.equal(gameReducer(b, { type: 'undo' }), b);
+});
+
+test('開拓は戻せない', () => {
+  const g = { ...makeDefaultGame(), funds: 1e6, activeTool: 'explore' };
+  const fog = g.map.flat().find(c => !c.discovered && canClick(g, c.x, c.y));
+  const a = click(g, 'explore', fog.x, fog.y);
+  assert.equal(a.map[fog.y][fog.x].discovered, true);
+  assert.equal(a.undo.length, 0);
+});
+
+test('目標の場所が見つからないときも、どこかを示す', () => {
+  for (let i = 0; i < GOALS.length; i++) {
+    const hint = goalHint({ ...blank(5), goalIndex: i });
+    if (hint.tool && !['upgrade'].includes(hint.tool) && GOALS[i].label !== '大都市を育てる') assert.ok(hint.cells.length > 0, GOALS[i].label);
+  }
 });

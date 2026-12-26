@@ -2,9 +2,9 @@
 
 export const MAP_SIZE = 22;
 export const DISCOVER_COST = 30; // エリア開拓にかかる資金
-export const FUNDS_PER_POP = 0.05; // 人口 1 人あたり毎秒入る資金
+export const FUNDS_PER_GAIN = 2; // 人口が 1 人増えるごとに入る資金（待っているだけでは収入が増えないように）
 export const TICK_MS = 300; // 水が流れる間隔
-// 別のタブ・閉じていた間に進める上限（12 時間分）
+// 別のタブにいた間に進める上限（12 時間分）
 export const MAX_CATCHUP_TICKS = Math.round((12 * 60 * 60 * 1000) / TICK_MS);
 // まとめて進めるとき、1 回ずつ計算する回数。これより多い分は直近の増え方の平均で足す（重くならないように）
 const SIM_LIMIT = 400;
@@ -22,10 +22,15 @@ const FOREST_BONUS = 1.5; // 森の隣の都市の増え方
 const RAIN_RADIUS = 2; // 周り 5×5 マス
 const RAIN_AMOUNT = 0.5; // 1 回の流れで降らせる水
 
-// 第二紀から: 都市の強化。1 段ごとに人口の増え方が LEVEL_MULTIPLIER 倍、値段は 4 倍
-export const MAX_CITY_LEVEL = 10;
+// 第二紀から: 都市の強化。1 段ごとに人口の増え方が LEVEL_MULTIPLIER 倍、値段は UPGRADE_GROWTH 倍（上限は実質なし）
+export const MAX_CITY_LEVEL = 200;
 const LEVEL_MULTIPLIER = 1.5;
 const UPGRADE_BASE = 500;
+const UPGRADE_GROWTH = 3;
+// 置くたびに値段が上がる施設（すでにある数 × 倍率）。水源は最初の 1 つを数えない
+const ESCALATE = { source: 1.8, plant: 2 };
+const FREE_COUNT = { source: 1 };
+const UNDO_LIMIT = 30; // 戻せる操作の数
 
 // 第五紀: 淡水化プラント（水が多くわき、高さに関係なく送る）
 const PLANT_REFILL = 10;
@@ -100,10 +105,14 @@ export function capacity(cell) {
   return 10;
 }
 
-// 研究で下がった道具の費用
-export const toolCost = (game, tool) => Math.round(tool.cost * (1 - 0.1 * level(game, 'cheap')));
+const builtCount = (game, id) => game.map.reduce((n, row) => n + row.filter(c => c.discovered && c.facility === id).length, 0);
+// 道具の費用（置くたびに上がる施設の分と、研究で下がった分を入れる）
+export function toolCost(game, tool) {
+  const up = ESCALATE[tool.id] ? ESCALATE[tool.id] ** Math.max(0, builtCount(game, tool.id) - (FREE_COUNT[tool.id] ?? 0)) : 1;
+  return Math.round(tool.cost * up * (1 - 0.1 * level(game, 'cheap')));
+}
 // 都市を 1 段強化する費用
-export const upgradeCost = (game, lv) => Math.round(UPGRADE_BASE * 4 ** lv * (1 - 0.1 * level(game, 'cheap')));
+export const upgradeCost = (game, lv) => Math.round(UPGRADE_BASE * UPGRADE_GROWTH ** lv * (1 - 0.1 * level(game, 'cheap')));
 
 // 水の流れで使う高さ。水道橋は橋の上（deck）の高さで流れる
 export function flowHeight(cell) {
@@ -182,7 +191,8 @@ function generateInitialMap(rand = Math.random) {
     const r = i === 0 ? 1 : 1 + Math.floor(rand() * 2);
     for (const c of map.flat()) {
       if (c.terrain !== 'grass' || dist(c, fc) > r || (c.x === START && c.y === START)) continue;
-      if (c.elevation >= 1 && c.elevation <= 3 && (c === fc || rand() < 0.65)) c.terrain = 'forest';
+      // 最初の開拓地のそばの 1 マスは高さに関係なく必ず森にする
+      if ((i === 0 && c === fc) || (c.elevation >= 1 && c.elevation <= 3 && (c === fc || rand() < 0.65))) c.terrain = 'forest';
     }
   });
 
@@ -194,7 +204,7 @@ function generateInitialMap(rand = Math.random) {
 export function makeDefaultGame(rand = Math.random) {
   return {
     population: 0, // 水の届いた都市の住人（減らない。時代と目標に使う）
-    funds: 150, // 建てるのに使う。人口に応じて入る
+    funds: 150, // 建てるのに使う。増えた人口に応じて入る
     eraIndex: 0,
     activeTool: 'channel',
     map: generateInitialMap(rand),
@@ -204,18 +214,20 @@ export function makeDefaultGame(rand = Math.random) {
     runs: 0, // 新天地へ移った回数
     goalDone: null, // 直前に達成した目標（お知らせ用。保存しない）
     gainLog: [], // 直近の流れごとの人口の増え方（保存しない）
+    undo: [], // 戻せる操作（保存しない）
   };
 }
 
-// 人口 1 人あたり毎秒入る資金（研究の交易で増える）
-const fundsRate = game => FUNDS_PER_POP * (1 + 0.25 * level(game, 'trade'));
-export const fundsPerSec = game => game.population * fundsRate(game);
+// 人口が 1 人増えるごとに入る資金（研究の交易で増える）
+const fundsRate = game => FUNDS_PER_GAIN * (1 + 0.25 * level(game, 'trade'));
 
 export function popPerSec(game) {
   if (game.gainLog.length === 0) return 0;
   const sum = game.gainLog.reduce((a, b) => a + b, 0);
   return sum / (game.gainLog.length * (TICK_MS / 1000));
 }
+
+export const fundsPerSec = game => popPerSec(game) * fundsRate(game);
 
 export function visibleTools(game) {
   return TOOLS.filter(t => t.reqEra <= ERAS[game.eraIndex].id);
@@ -464,7 +476,7 @@ function tick(game) {
   }
 
   const gainLog = [...game.gainLog, gained].slice(-RATE_WINDOW);
-  const income = game.population * fundsRate(game) * (TICK_MS / 1000);
+  const income = gained * fundsRate(game);
   return { ...game, map, population: game.population + gained, funds: game.funds + income, gainLog };
 }
 
@@ -481,12 +493,10 @@ export function advance(game, n) {
     if (recent.length > AVG_WINDOW) recent.shift();
   }
   if (total > sim && recent.length) {
-    // 残りの回数 r: 人口は平均の増え方で増え、資金はその間の人口に応じて入る
+    // 残りの回数 r: 人口は平均の増え方で増え、資金は増えた人口に応じて入る
     const avg = recent.reduce((a, b) => a + b, 0) / recent.length;
     const r = total - sim;
-    const perTick = fundsRate(g) * (TICK_MS / 1000);
-    const funds = g.funds + perTick * (g.population * r + (avg * r * (r + 1)) / 2);
-    g = { ...g, population: g.population + avg * r, funds };
+    g = { ...g, population: g.population + avg * r, funds: g.funds + avg * r * fundsRate(g) };
   }
   return g;
 }
@@ -502,11 +512,12 @@ const canBuild = c => c.discovered && !c.facility && c.terrain === 'grass';
 // 水が流れ込めるマス（水のある送り手の隣で、同じ高さか低い所）
 const wetSide = map => map.flat().filter(c => canBuild(c) && neighborsOf(map, c.x, c.y).some(s =>
   s.discovered && (isWater(s) || (SENDERS.includes(s.facility) && s.waterLevel > 0)) && c.elevation <= flowHeight(s)));
-const pipeTo = { tool: 'channel', cells: g => wetSide(g.map) };
-const cityAt = { tool: 'city', cells: g => wetSide(g.map) };
+const pipeTo = { fallback: true, tool: 'channel', cells: g => wetSide(g.map) };
+const cityAt = { fallback: true, tool: 'city', cells: g => wetSide(g.map) };
 const frontier = { tool: null, cells: g => g.map.flat().filter(c => !c.discovered && neighborsOf(g.map, c.x, c.y).some(n => n.discovered)) };
 const cityByForest = {
   tool: 'city',
+  fallback: true,
   cells: g => {
     const near = g.map.flat().filter(c => canBuild(c) && nextToForest(g.map, c));
     const wet = new Set(wetSide(g.map));
@@ -523,6 +534,7 @@ const toDryCity = {
 // 水道橋を置くと、隣の高い水を橋の上で受けられるマス
 const bridgeAt = {
   tool: 'aqueduct',
+  fallback: true,
   cells: g => g.map.flat().filter(c => {
     if (!canBuild(c)) return false;
     const around = neighborsOf(g.map, c.x, c.y).filter(n => n.discovered && n.facility !== 'rock');
@@ -531,10 +543,11 @@ const bridgeAt = {
       flowHeight(s) === top && (isWater(s) || (SENDERS.includes(s.facility) && s.waterLevel > 0)));
   }),
 };
-const pumpAt = { tool: 'pump', cells: g => g.map.flat().filter(c => canBuild(c) && neighborsOf(g.map, c.x, c.y).some(n => n.discovered && isWater(n))) };
+const pumpAt = { tool: 'pump', fallback: true, cells: g => g.map.flat().filter(c => canBuild(c) && neighborsOf(g.map, c.x, c.y).some(n => n.discovered && isWater(n))) };
 // 周りに都市があるマス
 const rainAt = {
   tool: 'rain',
+  fallback: true,
   cells: g => {
     const cities = g.map.flat().filter(t => t.discovered && t.facility === 'city');
     return g.map.flat().filter(c => canBuild(c) && cities.some(t => Math.abs(t.x - c.x) <= RAIN_RADIUS && Math.abs(t.y - c.y) <= RAIN_RADIUS));
@@ -546,16 +559,22 @@ const upgradeTo = n => ({ tool: 'upgrade', cells: g => g.map.flat().filter(c => 
 // 水路・都市の隣（プラントの水を流し込めるマス）
 const plantAt = {
   tool: 'plant',
+  fallback: true,
   cells: g => g.map.flat().filter(c => canBuild(c) && neighborsOf(g.map, c.x, c.y).some(n => n.discovered && RECEIVERS.includes(n.facility) && n.facility !== 'hub')),
 };
-// 送水塔: まだ無ければ水のある所の隣、あれば水の来ていない都市の隣
+// 送水塔: まだ無ければ水のある所の隣。あれば、送水塔から 4 マス以上離れた所（水の来ていない都市の隣を先に）
 const hubAt = {
   tool: 'hub',
+  fallback: true,
   cells: g => {
-    const hasHub = g.map.flat().some(c => c.discovered && c.facility === 'hub');
-    return g.map.flat().filter(c => canBuild(c) && neighborsOf(g.map, c.x, c.y).some(n => n.discovered && (hasHub
-      ? n.facility === 'city' && !n.fed
-      : isWater(n) || (SENDERS.includes(n.facility) && n.facility !== 'hub' && n.waterLevel > 0))));
+    const hubs = g.map.flat().filter(c => c.discovered && c.facility === 'hub');
+    if (!hubs.length) {
+      return g.map.flat().filter(c => canBuild(c) && neighborsOf(g.map, c.x, c.y).some(n => n.discovered &&
+        (isWater(n) || (SENDERS.includes(n.facility) && n.waterLevel > 0))));
+    }
+    const far = g.map.flat().filter(c => canBuild(c) && hubs.every(h => Math.abs(h.x - c.x) + Math.abs(h.y - c.y) >= 4));
+    const dry = far.filter(c => neighborsOf(g.map, c.x, c.y).some(n => n.discovered && n.facility === 'city' && !n.fed));
+    return dry.length ? dry : far;
   },
 };
 // 離れた（4 マス以上）送水塔の両方に水があるか
@@ -564,10 +583,16 @@ const hubsLinked = g => {
   return hubs.some(a => hubs.some(b => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= 4));
 };
 
+// 置けるマスが無いときは、開拓できる霧のマス（それも無ければ空いているマス）を示す
 export function goalHint(game) {
   const hint = GOALS[game.goalIndex]?.hint;
   if (!hint) return { tool: null, cells: [] };
-  return { tool: hint.tool, cells: hint.cells(game).map(c => ({ x: c.x, y: c.y })) };
+  let cells = hint.cells(game);
+  if (!cells.length && hint.fallback) {
+    cells = frontier.cells(game);
+    if (!cells.length) cells = game.map.flat().filter(canBuild);
+  }
+  return { tool: hint.tool, cells: cells.map(c => ({ x: c.x, y: c.y })) };
 }
 
 export const GOALS = [
@@ -614,6 +639,21 @@ function applyGoals(game) {
   };
 }
 
+// 押したマスの前の状態と払った資金を、戻せるように覚える。なぞって続けて置いた分は 1 回にまとめる
+// 開拓は戻せない（開けてみて岩山なら戻してやり直す、ができないように）
+function recordUndo(game, next, action) {
+  const cell = game.map[action.y][action.x];
+  if (!cell.discovered || game.activeTool === 'explore') return next;
+  const spent = game.funds - next.funds;
+  const undo = game.undo ?? [];
+  const top = undo[0];
+  if (top && action.group !== undefined && top.group === action.group) {
+    const cells = top.cells.some(c => c.x === cell.x && c.y === cell.y) ? top.cells : [...top.cells, { ...cell }];
+    return { ...next, undo: [{ ...top, cells, spent: top.spent + spent }, ...undo.slice(1)] };
+  }
+  return { ...next, undo: [{ group: action.group, cells: [{ ...cell }], spent }, ...undo].slice(0, UNDO_LIMIT) };
+}
+
 function baseReducer(game, action) {
   switch (action.type) {
     case 'tick':
@@ -621,11 +661,20 @@ function baseReducer(game, action) {
     case 'ticks':
       // 遅れた回数だけまとめて流す
       return advance(game, action.n);
-    case 'click':
-      return clickCell(game, action.x, action.y);
+    case 'click': {
+      const next = clickCell(game, action.x, action.y);
+      return next === game ? game : recordUndo(game, next, action);
+    }
+    case 'undo': {
+      const [last, ...rest] = game.undo ?? [];
+      if (!last) return game;
+      const map = copyMap(game.map);
+      for (const prev of last.cells) map[prev.y][prev.x] = { ...prev };
+      return { ...game, map, funds: game.funds + last.spent, undo: rest };
+    }
     case 'load':
       // 読み込んだセーブに置き換える（お知らせ用の項目は今のものを外す）
-      return { ...action.game, goalDone: null, gainLog: [] };
+      return { ...action.game, goalDone: null, gainLog: [], undo: [] };
     case 'selectTool': {
       const tool = TOOLS.find(t => t.id === action.tool);
       if (!tool || tool.reqEra > ERAS[game.eraIndex].id) return game;

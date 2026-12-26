@@ -4,20 +4,20 @@ import { GridMap } from './components/GridMap';
 import { Icon } from './icons.jsx';
 import {
   DISCOVER_COST, ERAS, GOALS, MAX_CITY_LEVEL, NEWLAND_ERA, RESEARCH, RESEARCH_ERA, TICK_MS, TOOLS,
-  advance, blockReason, canClick, fundsPerSec, gameReducer, goalHint, legacyGain, legacyMultiplier, popPerSec,
+  blockReason, canClick, fundsPerSec, gameReducer, goalHint, legacyGain, legacyMultiplier, popPerSec,
   researchCost, toolCost, upgradeCost, visibleTools,
 } from './game.js';
 import { clearSave, exportCode, importCode, loadBackupFromDb, loadGame, requestPersist, saveGame } from './save.js';
 import { applyAppearance, loadAppearance, loadNotation, saveAppearance, saveNotation } from './appearance.js';
 
 const AUTOSAVE_MS = 10000;
-const AWAY_NOTICE_MS = 60 * 1000; // これより長く離れていたら、増えた人口をお知らせする
+const AWAY_NOTICE_MS = 60 * 1000; // 別のタブにこれより長くいたら、増えた人口をお知らせする
 const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 
 // 起動時に一度だけ読む（StrictMode で初期化が 2 回呼ばれても同じ結果にする）
-// 閉じていた間の分も進める
+// 閉じていた間は進めない（遊んでいる間と、別のタブにいる間だけ進む）
 const loaded = loadGame();
-const initialGame = loaded.awayMs >= AWAY_NOTICE_MS ? advance(loaded.game, loaded.awayMs / TICK_MS) : loaded.game;
+const initialGame = loaded.game;
 const fmt = n => Math.floor(n).toLocaleString();
 // 大きな数は科学的表記（1.23e7）か万・億・兆で短くする（札からはみ出さないように）
 const numberStyle = { notation: loadNotation() };
@@ -46,7 +46,7 @@ const initialNotice = loaded.corrupted
   ? { text: 'セーブデータが壊れていたため、最初から始めました' }
   : loaded.restored
     ? { icon: 'check', text: '予備のセーブから戻しました' }
-    : awayNotice(loaded.game, initialGame);
+    : null;
 
 
 function EraRing({ eraIndex, progress, ready, onEvolve }) {
@@ -245,6 +245,25 @@ function App() {
     toolbarRef.current?.querySelector('.tool.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }, [game.activeTool]);
 
+  // 1 手戻す（Ctrl+Z でも）
+  const undo = useCallback(() => {
+    if (!gameRef.current.undo?.length) return;
+    dispatch({ type: 'undo' });
+  }, []);
+  useEffect(() => {
+    const onKey = e => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.closest?.('textarea, input')) {
+        e.preventDefault();
+        undo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undo]);
+
+  // 目標を押したとき、光っているマスへ地図を寄せる
+  const [focusReq, setFocusReq] = useState(null);
+
   const resetGame = async () => {
     if (!window.confirm('最初からやり直しますか？ 今の進み具合と予備は消え、元に戻せません')) return;
     await clearSave();
@@ -334,11 +353,11 @@ function App() {
   };
 
   const canApply = useCallback((x, y) => canClick(gameRef.current, x, y), []);
-  const apply = useCallback((x, y) => dispatch({ type: 'click', x, y }), []);
+  const apply = useCallback((x, y, group) => dispatch({ type: 'click', x, y, group }), []);
   const tap = useCallback((x, y) => {
     const g = gameRef.current;
     if (canClick(g, x, y)) {
-      dispatch({ type: 'click', x, y });
+      dispatch({ type: 'click', x, y, group: performance.now() });
       return;
     }
     const reason = blockReason(g, x, y);
@@ -347,7 +366,17 @@ function App() {
 
   return (
     <div className="app" ref={appRef}>
-      <GridMap map={game.map} activeTool={game.activeTool} targets={hintOnMap ? hint.cells : null} canApply={canApply} onApply={apply} onTap={tap} />
+      <GridMap
+        map={game.map}
+        activeTool={game.activeTool}
+        targets={hintOnMap ? hint.cells : null}
+        canApply={canApply}
+        onApply={apply}
+        onTap={tap}
+        canUndo={game.undo.length > 0}
+        onUndo={undo}
+        focusReq={focusReq}
+      />
 
       <header className="hud-top">
         <EraRing eraIndex={game.eraIndex} progress={progress} ready={canEvolve} onEvolve={evolve} />
@@ -385,6 +414,7 @@ function App() {
                 if (hint.tool) dispatch({ type: 'selectTool', tool: hint.tool });
                 else if (goal.era) evolve();
                 else if (goal.research) researchRef.current?.showModal();
+                if (hint.cells.length) setFocusReq({ cells: hint.cells, seq: performance.now() });
               }}
             >
               <Icon name="goal" />
@@ -449,7 +479,7 @@ function App() {
             >
               <Icon name={tool.id} />
               <span className="tool-label">{tool.label}</span>
-              <span className="tool-cost">{cost ? cost.toLocaleString() : ''}</span>
+              <span className="tool-cost">{cost ? short(cost, 1e6) : ''}</span>
             </button>
             );
           })}
@@ -466,7 +496,7 @@ function App() {
             </span>
             {notice.reward && (
               <span className="toast-reward">
-                <Icon name="coin" /> +{notice.reward.toLocaleString()}
+                <Icon name="coin" /> +{short(notice.reward, 1e6)}
               </span>
             )}
           </>

@@ -44,16 +44,14 @@ test('壊れたセーブは退避して最初から', () => {
   assert.equal(store.get(SAVE_KEY + '_corrupted'), '{broken');
 });
 
-test('地形・目標・離れていた時間が戻る', () => {
+test('地形・目標が戻る', () => {
   const g = makeDefaultGame();
   g.map[1][1].terrain = 'forest';
   g.goalIndex = 4;
   saveGame(g);
-  const later = Date.now() + 5 * 60 * 1000;
-  const { game, awayMs } = loadGame(later);
+  const { game } = loadGame();
   assert.equal(game.map[1][1].terrain, 'forest');
   assert.equal(game.goalIndex, 4);
-  assert.ok(awayMs >= 5 * 60 * 1000 - 1000);
 });
 
 test('川・湖のマスの施設は読み込むときに外す', () => {

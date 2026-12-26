@@ -128,9 +128,9 @@ function Facility({ cell, cx, cy, links }) {
             </g>
           )}
           {cell.level > 0 && (
-            <g className="city-level" transform={`translate(${cx - 19},${cy - 15})`}>
-              <circle r={7.5} />
-              <text y={3.5}>{cell.level}</text>
+            <g className={`city-level${cell.level >= 100 ? ' l3' : cell.level >= 10 ? ' l2' : ''}`} transform={`translate(${cx - 18},${cy - 11})`}>
+              <circle r={cell.level >= 100 ? 8 : cell.level >= 10 ? 6.5 : 5.5} />
+              <text y={2.6}>{cell.level}</text>
             </g>
           )}
           {!cell.fed && (
@@ -289,7 +289,7 @@ function cellsBetween(a, b) {
 const RANGE = { explore: 1, rain: 2 };
 
 // 地図の表示と、なぞって置く・ドラッグで動かす・拡大縮小を受け持つ（状態と計算は game.js）
-export function GridMap({ map, activeTool, targets, canApply, onApply, onTap }) {
+export function GridMap({ map, activeTool, targets, canApply, onApply, onTap, canUndo, onUndo, focusReq }) {
   const wrapperRef = useRef(null);
   const [view, setView] = useState({ x: 0, y: 0, zoom: 1 });
   const [hover, setHover] = useState(null);
@@ -322,6 +322,26 @@ export function GridMap({ map, activeTool, targets, canApply, onApply, onTap }) 
   useEffect(() => {
     setView(v => ({ ...v, zoom: initialZoom(wrapperRef.current) }));
   }, []);
+
+  // 頼まれたマスのうち今の真ん中にいちばん近いものが、画面の端か外にあれば、真ん中へ寄せる
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!focusReq?.cells.length || !el) return;
+    const { width, height } = el.getBoundingClientRect();
+    setView(v => {
+      const at = ({ x, y }) => {
+        const c = map[y][x];
+        const [px, py] = topOf(x, y, c.discovered ? c.elevation : 0);
+        const sx = px - (VIEW.x + VIEW.w / 2), sy = py - (VIEW.y + VIEW.h / 2);
+        return { sx, sy, ox: v.x + v.zoom * sx, oy: v.y + v.zoom * sy };
+      };
+      const near = focusReq.cells.map(at).reduce((a, b) => (Math.hypot(b.ox, b.oy) < Math.hypot(a.ox, a.oy) ? b : a));
+      if (Math.abs(near.ox) < width * 0.3 && Math.abs(near.oy) < height * 0.25) return v;
+      return limit({ ...v, x: -v.zoom * near.sx, y: -v.zoom * near.sy });
+    });
+    // 頼まれたときだけ動かす（地図が変わるたびには動かさない）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusReq]);
 
   // ホイールで拡大縮小（ページのスクロールを止めるため passive: false で付ける）
   useEffect(() => {
@@ -374,9 +394,11 @@ export function GridMap({ map, activeTool, targets, canApply, onApply, onTap }) 
     }
     const cell = cellFrom(e.target);
     // 開拓済みの置けるマスから押し始めたら、なぞって続けて置く（霧は押して離したときだけ開拓する）
-    if (cell && activeTool !== 'move' && map[cell.y][cell.x].discovered && canApply(cell.x, cell.y)) {
-      onApply(cell.x, cell.y);
-      gesture.current = { type: 'paint', last: cell, done: new Set([`${cell.x},${cell.y}`]) };
+    // 撤去は 1 マスずつ（なぞって強化した都市をまとめて消さないように）
+    if (cell && activeTool !== 'move' && activeTool !== 'remove' && map[cell.y][cell.x].discovered && canApply(cell.x, cell.y)) {
+      const group = performance.now();
+      onApply(cell.x, cell.y, group);
+      gesture.current = { type: 'paint', last: cell, done: new Set([`${cell.x},${cell.y}`]), group };
       capture(e.pointerId);
       return;
     }
@@ -388,7 +410,7 @@ export function GridMap({ map, activeTool, targets, canApply, onApply, onTap }) 
       const key = `${c.x},${c.y}`;
       if (g.done.has(key)) continue;
       g.done.add(key);
-      if (map[c.y]?.[c.x]?.discovered && canApply(c.x, c.y)) onApply(c.x, c.y);
+      if (map[c.y]?.[c.x]?.discovered && canApply(c.x, c.y)) onApply(c.x, c.y, g.group);
     }
     g.last = cell;
   };
@@ -479,6 +501,9 @@ export function GridMap({ map, activeTool, targets, canApply, onApply, onTap }) 
       </div>
 
       <div className="map-controls" onPointerDown={e => e.stopPropagation()}>
+        <button type="button" className="glass" aria-label="1 手戻す" disabled={!canUndo} onClick={onUndo}>
+          <Icon name="undo" />
+        </button>
         <button type="button" className="glass" aria-label="拡大" onClick={() => zoomButton(1.25)}>
           <Icon name="plus" />
         </button>
