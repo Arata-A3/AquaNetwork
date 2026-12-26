@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import './App.css';
+import { CoinFly, EraSplash } from './components/Celebrate.jsx';
 import { EraRing } from './components/EraRing.jsx';
 import { GridMap } from './components/GridMap';
 import { ResearchDialog } from './components/ResearchDialog.jsx';
@@ -9,7 +10,7 @@ import { Toolbar } from './components/Toolbar.jsx';
 import { Icon } from './icons.jsx';
 import {
   DISCOVER_COST, ERAS, GOALS, MAX_CITY_LEVEL, RESEARCH_ERA, TICK_MS, TOOLS,
-  blockReason, canClick, fundsPerSec, gameReducer, goalHint, legacyGain, legacyMultiplier, popPerSec,
+  blockReason, canClick, cityGain, fundsPerSec, gameReducer, goalHint, legacyGain, legacyMultiplier, popPerSec,
   toolCost, upgradeCost, visibleTools,
 } from './game.js';
 import { loadBackupFromDb, loadGame, requestPersist, saveGame } from './save.js';
@@ -82,13 +83,16 @@ function App() {
     if (n) setNotice(n);
   }, [game]);
 
-  // 目標を達成したらお知らせする
+  // 目標を達成したらお知らせし、報酬の硬貨を資金の欄へ飛ばす
   const goalSeq = game.goalDone?.seq;
+  const [coinReq, setCoinReq] = useState(null);
   useEffect(() => {
     const done = gameRef.current.goalDone;
     if (!goalSeq || !done) return;
     setNotice({ icon: 'check', title: '目標を達成', text: done.label, reward: done.reward });
+    setCoinReq({ from: '.toast-reward', to: '.funds-card .icon', seq: goalSeq });
   }, [goalSeq]);
+  const [eraFx, setEraFx] = useState(null);
 
   // 主にも予備にも無かったときは、副から探して戻す。ブラウザに保存を消さないよう頼む
   useEffect(() => {
@@ -211,6 +215,7 @@ function App() {
   const evolve = () => {
     if (!canEvolve) return;
     dispatch({ type: 'evolve' });
+    setEraFx({ label: nextEra.label, name: nextEra.name, seq: performance.now() });
     const added = TOOLS.filter(t => t.reqEra === nextEra.id).map(t => t.label);
     setNotice({
       icon: 'arrowUp',
@@ -222,6 +227,7 @@ function App() {
   const costOf = tool => toolCost(game, tool);
   const selectTool = useCallback(id => dispatch({ type: 'selectTool', tool: id }), []);
   const getGame = useCallback(() => gameRef.current, []);
+  const gainOf = useCallback(c => cityGain(gameRef.current, c), []);
   const loadInto = useCallback(next => dispatch({ type: 'load', game: next }), []);
 
   const canApply = useCallback((x, y) => canClick(gameRef.current, x, y), []);
@@ -248,6 +254,8 @@ function App() {
         canUndo={game.undo.length > 0}
         onUndo={undo}
         focusReq={focusReq}
+        goalSeq={goalSeq}
+        gainOf={gainOf}
       />
 
       <header className="hud-top">
@@ -349,6 +357,8 @@ function App() {
       </footer>
 
       <Toast notice={notice} onDone={clearNotice} />
+      <EraSplash era={eraFx} />
+      <CoinFly req={coinReq} />
 
       <ResearchDialog
         dialogRef={researchRef}

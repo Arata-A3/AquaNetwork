@@ -602,7 +602,120 @@
   user-select: text;
 }
 
+/* 時代が進んだときの波と時代の名 */
+.era-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  animation: era-dim 2.6s ease-out forwards;
+}
+
+@keyframes era-dim {
+  0% { background: rgba(31, 127, 200, 0); }
+  15% { background: rgba(31, 127, 200, 0.28); }
+  70% { background: rgba(31, 127, 200, 0.18); }
+  100% { background: rgba(31, 127, 200, 0); }
+}
+
+.era-wave {
+  position: absolute;
+  width: 40vmax;
+  height: 40vmax;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  opacity: 0;
+  animation: era-wave 1.8s ease-out forwards;
+}
+
+@keyframes era-wave {
+  from { transform: scale(0.1); opacity: 1; }
+  to { transform: scale(2.4); opacity: 0; }
+}
+
+.era-banner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 28px;
+  border-radius: 16px;
+  background: var(--panel-solid);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  animation: era-banner 2.6s ease-out forwards;
+}
+
+.era-banner span {
+  font-size: 0.85rem;
+  color: var(--muted, inherit);
+}
+
+.era-banner b {
+  font-size: clamp(1.4rem, 5vw, 2rem);
+  color: var(--accent);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+@keyframes era-banner {
+  0% { opacity: 0; transform: scale(0.8); }
+  15% { opacity: 1; transform: scale(1.04); }
+  25% { transform: scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-12px); }
+}
+
+/* 目標の報酬が資金の欄へ飛ぶ */
+.coin-fly {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+}
+
+.coin-fly .coin {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ready);
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  opacity: 0;
+  animation: coin-fly 1.1s cubic-bezier(0.5, 0, 0.6, 1) forwards;
+}
+
+.coin-fly .icon {
+  width: 13px;
+  height: 13px;
+}
+
+@keyframes coin-fly {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+  12% { opacity: 1; transform: translate(0, var(--lift)) scale(1); }
+  90% { opacity: 1; transform: translate(var(--tx), var(--ty)) scale(0.9); }
+  100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0.5); }
+}
+
+.card.bump {
+  animation: bump 0.4s ease-out;
+}
+
+@keyframes bump {
+  40% { transform: scale(1.08); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .card.bump,
   .evolve-btn,
   .era-ring.ready,
   .tool.goal-tool {

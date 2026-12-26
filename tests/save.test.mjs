@@ -114,7 +114,7 @@ test('セーブコードで書き出して読み込むと同じ状態に戻る',
 
 test('強化・研究・知恵を保存し、前の版の目標の番号を直す', () => {
   const g = makeDefaultGame();
-  g.map[10][11] = { ...g.map[10][11], facility: 'city', level: 3 };
+  g.map[10][11] = { ...g.map[10][11], terrain: 'grass', facility: 'city', level: 3 };
   g.research.trade = 2;
   g.legacy = 7;
   g.runs = 1;

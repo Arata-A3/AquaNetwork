@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  FUNDS_PER_GAIN, GOALS, GROW_TICKS, MAP_SIZE, MAX_CITY_LEVEL, RESEARCH, TICK_MS, advance, blockReason, canClick, gameReducer, goalHint,
+  FUNDS_PER_GAIN, GOALS, cityGain as gainOfCity, GROW_TICKS, MAP_SIZE, MAX_CITY_LEVEL, RESEARCH, TICK_MS, advance, blockReason, canClick, gameReducer, goalHint,
   legacyGain, makeDefaultGame, researchCost, toolCost, TOOLS, upgradeCost,
 } from '../src/game.js';
 
@@ -401,4 +401,17 @@ test('目標の場所が見つからないときも、どこかを示す', () =>
     const hint = goalHint({ ...blank(5), goalIndex: i });
     if (hint.tool && !['upgrade'].includes(hint.tool) && GOALS[i].label !== '大都市を育てる') assert.ok(hint.cells.length > 0, GOALS[i].label);
   }
+});
+
+test('都市ごとの増え方を足すと、1 回の流れで増える人口と同じになる', () => {
+  let g = { ...blank(3), legacy: 4, research: { metro: 2 } };
+  put(g, 1, 1, 'source', 2);
+  put(g, 2, 1, 'city', 1, { level: 3, big: true, waterLevel: 5 });
+  put(g, 1, 2, 'city', 0, { waterLevel: 5 });
+  g.map[3][1].terrain = 'forest';
+  const next = run(g, 1);
+  const fed = next.map.flat().filter(c => c.facility === 'city' && c.fed);
+  assert.equal(fed.length, 2);
+  const sum = fed.reduce((a, c) => a + gainOfCity(next, c), 0);
+  assert.ok(Math.abs(next.population - g.population - sum) < 1e-9);
 });

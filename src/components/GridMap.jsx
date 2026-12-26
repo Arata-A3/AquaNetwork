@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { TICK_MS } from '../game.js';
 import { Icon } from '../icons.jsx';
+import { short } from '../format.js';
+import { calm, markFxReady } from './fx.js';
+import { FxLayer } from './FxLayer.jsx';
 import { MapLayer } from './MapLayer.jsx';
 import { VIEW, diamond, topOf } from './iso.js';
 import './GridMap.css';
@@ -40,17 +44,85 @@ function cellsBetween(a, b) {
 // 道具ごとの範囲の表示（一斉開拓は 3×3、降雨装置は 5×5）
 const RANGE = { explore: 1, rain: 2 };
 
+const FX_MS = { place: 700, spark: 900, goal: 1400, float: 1600 }; // 演出が消えるまで
+const FX_MAX = 40; // 一度に出す演出の上限
+const BULK = 30; // 一度にこれより多くのマスが変わったとき（読み込み・新天地）は演出を出さない
+const FLOAT_EVERY = 10; // 都市ごとに、この回数の流れに 1 回、増えた人口を浮かべる
+const FLOAT_MAX = 16;
+
 // 地図の表示と、なぞって置く・ドラッグで動かす・拡大縮小を受け持つ（状態と計算は game.js）
-export function GridMap({ map, activeTool, targets, canApply, onApply, onTap, canUndo, onUndo, focusReq }) {
+export function GridMap({ map, activeTool, targets, canApply, onApply, onTap, canUndo, onUndo, focusReq, goalSeq, gainOf }) {
   const wrapperRef = useRef(null);
   const [view, setView] = useState({ x: 0, y: 0, zoom: 1 });
   const [hover, setHover] = useState(null);
+  const [fx, setFx] = useState([]);
+  const fxId = useRef(0);
+  const prevMap = useRef(map);
+  const prevGoal = useRef(goalSeq);
+  const mapRef = useRef(map);
   const pointers = useRef(new Map()); // 押している指（pointerId → 位置）
   const gesture = useRef(null); // 今の操作（なぞる・ドラッグ・2 本指）
   const viewRef = useRef(view); // 操作を始めたときの位置を取るため
   useEffect(() => {
     viewRef.current = view;
   }, [view]);
+
+  // 一度きりの演出を足し、時間がたったら消す
+  const addFx = list => {
+    if (!list.length) return;
+    const items = list.map(f => ({ ...f, id: ++fxId.current }));
+    setFx(cur => [...cur, ...items].slice(-FX_MAX));
+    const ids = new Set(items.map(f => f.id));
+    setTimeout(() => setFx(cur => cur.filter(f => !ids.has(f.id))), Math.max(...items.map(f => FX_MS[f.kind])));
+  };
+
+  useEffect(() => {
+    const id = setTimeout(markFxReady, 1000);
+    return () => clearTimeout(id);
+  }, []);
+
+  // 地図が変わったら、置いたマス・強化した都市・目標を達成した場所に演出を出す
+  useEffect(() => {
+    const before = prevMap.current;
+    const goalDone = goalSeq !== prevGoal.current;
+    prevMap.current = map;
+    mapRef.current = map;
+    prevGoal.current = goalSeq;
+    if (before === map || calm()) return;
+    const out = [];
+    for (const row of map) {
+      for (const c of row) {
+        const b = before[c.y]?.[c.x];
+        if (!b || !c.discovered) continue;
+        const at = { x: c.x, y: c.y, e: c.elevation };
+        if (c.facility && c.facility !== 'rock' && c.facility !== b.facility) out.push({ ...at, kind: 'place' });
+        else if (c.facility === 'city' && b.facility === 'city' && (c.level > b.level || (c.big && !b.big))) out.push({ ...at, kind: 'spark' });
+      }
+    }
+    if (out.length > BULK) return;
+    if (goalDone && out.length) out.push({ ...out[out.length - 1], kind: 'goal' });
+    addFx(out);
+    // 演出を足すのは地図が変わったときだけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map]);
+
+  // 都市の上に、増えた人口を浮かべる（都市ごとに時間をずらす）
+  useEffect(() => {
+    let n = 0;
+    const id = setInterval(() => {
+      n++;
+      if (document.hidden || calm()) return;
+      const out = [];
+      for (const c of mapRef.current.flat()) {
+        if (out.length >= FLOAT_MAX) break;
+        if (c.facility !== 'city' || !c.fed || (c.x * 7 + c.y * 3 + n) % FLOAT_EVERY) continue;
+        const gain = gainOf(c) * FLOAT_EVERY;
+        if (gain >= 1) out.push({ x: c.x, y: c.y, e: c.elevation, big: c.big, kind: 'float', text: `+${short(gain, 1e4)} 人` });
+      }
+      addFx(out);
+    }, TICK_MS);
+    return () => clearInterval(id);
+  }, [gainOf]);
 
   const limit = v => {
     const zoom = clamp(v.zoom, MIN_ZOOM, MAX_ZOOM);
@@ -249,6 +321,7 @@ export function GridMap({ map, activeTool, targets, canApply, onApply, onTap, ca
         <svg className="map-svg" width={VIEW.w} height={VIEW.h} viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`}>
           <MapLayer map={map} targets={targets} />
           <g className="marks">{marks}</g>
+          <FxLayer fx={fx} />
         </svg>
       </div>
 

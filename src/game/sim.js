@@ -28,6 +28,13 @@ export function popPerSec(game) {
 
 export const fundsPerSec = game => popPerSec(game) * fundsRate(game);
 
+// 水の届いた都市 1 つが 1 回の流れで増やす人口。高台ほど多く、大都市・森の隣・強化でさらに増える
+export function cityGain(game, c, map = game.map) {
+  const big = c.big ? BIG_CITY_MULTIPLIER + 0.5 * level(game, 'metro') : 1;
+  return (1 + c.elevation * 0.5) * big * (nextToForest(map, c) ? FOREST_BONUS : 1) * LEVEL_MULTIPLIER ** c.level *
+    legacyMultiplier(game.legacy ?? 0);
+}
+
 // 水が 1 回流れる
 export function tick(game) {
   const prevMap = game.map;
@@ -84,8 +91,6 @@ export function tick(game) {
   }
 
   const evaporation = 0.1 - 0.02 * level(game, 'cover');
-  const bigMultiplier = BIG_CITY_MULTIPLIER + 0.5 * level(game, 'metro');
-  const legacy = legacyMultiplier(game.legacy ?? 0);
   // 送水塔: 流れたあとの水を、すべての送水塔で分け合う
   const hubs = map.flat().filter(c => c.discovered && c.facility === 'hub');
   if (hubs.length > 1) {
@@ -103,9 +108,7 @@ export function tick(game) {
       if (c.facility === 'city') {
         c.fed = c.waterLevel >= 1;
         if (c.fed) {
-          // 都市で人口加算。高台にある都市ほど倍率が高い。大都市・森の隣はさらに増える
-          gained += (1 + c.elevation * 0.5) * (c.big ? bigMultiplier : 1) * (nextToForest(map, c) ? FOREST_BONUS : 1) *
-            LEVEL_MULTIPLIER ** c.level * legacy;
+          gained += cityGain(game, c, map);
           c.waterLevel -= 1;
           if (canGrow && !c.big) {
             c.growth += 1;

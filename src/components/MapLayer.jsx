@@ -1,6 +1,7 @@
 // 斜めから見た地図の絵（マス・地形・施設）。操作は GridMap.jsx
-import { memo } from 'react';
-import { GROW_TICKS, MAP_SIZE, WATER_LINKS, capacity, isWater } from '../game.js';
+import { memo, useMemo, useState } from 'react';
+import { GROW_TICKS, LIFTS, MAP_SIZE, RECEIVERS, SENDERS, WATER_LINKS, capacity, flowHeight, isWater, neighborsOf } from '../game.js';
+import { fxReady } from './fx.js';
 import { BASE, HZ, TH, TW, diamond, pts, topOf } from './iso.js';
 
 // 斜めから見た箱（屋根の形を選べる）。(x, y) は底の真ん中
@@ -23,10 +24,14 @@ function Box({ x, y, hw, h, roof = 0, cls }) {
   );
 }
 
-// 水路の溝: 真ん中から、水をやり取りできる隣へ伸ばす
+// 水路の溝: 真ん中から、水をやり取りできる隣へ伸ばす。水の中を、流れる向きへ光の粒が動く
 function Trough({ cx, cy, links, level }) {
-  const ends = links.map(([dx, dy]) => [cx + ((dx - dy) * TW) / 2, cy + ((dx + dy) * TH) / 2]);
+  const ends = links.map(({ dx, dy }) => [cx + ((dx - dy) * TW) / 2, cy + ((dx + dy) * TH) / 2]);
   const d = ends.length ? ends.map(([ex, ey]) => `M${cx},${cy}L${ex},${ey}`).join('') : `M${cx - 6},${cy}L${cx + 6},${cy}`;
+  // 上流から下流へ向けて引いた線（粒は線の向きに動く）
+  const stream = links
+    .map(({ dir }, i) => (dir > 0 ? `M${cx},${cy}L${ends[i][0]},${ends[i][1]}` : dir < 0 ? `M${ends[i][0]},${ends[i][1]}L${cx},${cy}` : ''))
+    .join('');
   return (
     <g>
       <path className="trough" d={d} />
@@ -35,6 +40,7 @@ function Trough({ cx, cy, links, level }) {
         <g style={{ opacity: Math.min(1, 0.35 + level / 6) }}>
           <path className="flow" d={d} />
           <circle className="flow-node" cx={cx} cy={cy} r={3.2} />
+          {stream && <path className="stream" d={stream} />}
         </g>
       )}
     </g>
@@ -187,17 +193,58 @@ function Facility({ cell, cx, cy, links }) {
   }
 }
 
+// 置いた（強化した）ときに一度だけ跳ねる。開いた直後に描いたものは跳ねない
+function Placed({ children }) {
+  const [pop] = useState(fxReady);
+  return <g className={pop ? 'placed pop' : 'placed'}>{children}</g>;
+}
+
 const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
 
-// 水路の絵をつなぐ隣
-function linksOf(map, cell) {
+// 水路の絵をつなぐ隣と、水の向き（1: こちらから隣へ、-1: 隣からこちらへ、0: 分からない）
+function linksOf(map, cell, dist) {
+  const d0 = dist[cell.y][cell.x];
   return DIRS.filter(([dx, dy]) => {
     const n = map[cell.y + dy]?.[cell.x + dx];
     return n && n.discovered && (WATER_LINKS.includes(n.facility) || isWater(n));
+  }).map(([dx, dy]) => {
+    const d1 = dist[cell.y + dy][cell.x + dx];
+    return { dx, dy, dir: d1 > d0 && d0 < Infinity ? 1 : d1 < d0 && d1 < Infinity ? -1 : 0 };
   });
 }
 
-const Cell = memo(function Cell({ cell, map, frontier, target }) {
+// 水のわく所（水源・淡水化プラント・川・湖）から、水が流れていける道のりで何マス先か
+const canSend = (from, to) =>
+  to.discovered && RECEIVERS.includes(to.facility) &&
+  (LIFTS.includes(from.facility) || LIFTS.includes(to.facility) || flowHeight(to) <= flowHeight(from));
+
+function waterDistance(map) {
+  const dist = map.map(row => row.map(() => Infinity));
+  const queue = [];
+  for (const c of map.flat()) {
+    if (c.discovered && (c.facility === 'source' || c.facility === 'plant' || isWater(c))) {
+      dist[c.y][c.x] = 0;
+      queue.push(c);
+    }
+  }
+  const hubs = map.flat().filter(c => c.discovered && c.facility === 'hub');
+  for (let i = 0; i < queue.length; i++) {
+    const c = queue[i];
+    if (!SENDERS.includes(c.facility) && !isWater(c)) continue;
+    const d = dist[c.y][c.x] + 1;
+    // 送水塔どうしは離れていても水を分け合う
+    const next = c.facility === 'hub' ? [...neighborsOf(map, c.x, c.y), ...hubs] : neighborsOf(map, c.x, c.y);
+    for (const n of next) {
+      if (dist[n.y][n.x] > d && (n.facility === 'hub' && c.facility === 'hub' ? true : canSend(c, n))) {
+        dist[n.y][n.x] = d;
+        queue.push(n);
+      }
+    }
+  }
+  return dist;
+}
+
+const Cell = memo(function Cell({ cell, map, dist, frontier, target }) {
   const { x, y } = cell;
   if (!cell.discovered) {
     const [cx, cy] = topOf(x, y, 0);
@@ -222,7 +269,11 @@ const Cell = memo(function Cell({ cell, map, frontier, target }) {
       {target && <polygon className="target" points={diamond(cx, cy, 0.86)} />}
       {water && <path className="wave" d={`M${cx - 12},${cy}q6,-3 12,0t12,0`} />}
       {cell.terrain === 'forest' && <Trees cx={cx} cy={cy} />}
-      {cell.facility && <Facility cell={cell} cx={cx} cy={cy} links={linksOf(map, cell)} />}
+      {cell.facility && (
+        <Placed key={cell.facility === 'city' ? `city-${cell.big}-${cell.level}` : cell.facility}>
+          <Facility cell={cell} cx={cx} cy={cy} links={linksOf(map, cell, dist)} />
+        </Placed>
+      )}
     </g>
   );
 });
@@ -234,9 +285,10 @@ export const MapLayer = memo(function MapLayer({ map, targets }) {
   for (let s = 0; s <= (MAP_SIZE - 1) * 2; s++) {
     for (let x = Math.max(0, s - MAP_SIZE + 1); x <= Math.min(s, MAP_SIZE - 1); x++) order.push(map[s - x][x]);
   }
+  const dist = useMemo(() => waterDistance(map), [map]);
   const isFrontier = c => DIRS.some(([dx, dy]) => map[c.y + dy]?.[c.x + dx]?.discovered);
   return order.map(c => {
     const key = `${c.x}-${c.y}`;
-    return <Cell key={key} cell={c} map={map} frontier={!c.discovered && isFrontier(c)} target={marked.has(key)} />;
+    return <Cell key={key} cell={c} map={map} dist={dist} frontier={!c.discovered && isFrontier(c)} target={marked.has(key)} />;
   });
 });
