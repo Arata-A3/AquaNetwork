@@ -95,6 +95,20 @@ test('一斉開拓は 3×3 をまとめて開き、開拓地に接していな�
   }
 });
 
+test('一斉開拓が使えないときは、理由を言い分ける', () => {
+  let g = blank();
+  for (const row of g.map) for (const c of row) c.discovered = c.x < 5;
+  g = { ...g, activeTool: 'explore' };
+  assert.equal(blockReason(g, 2, 2), '霧のマスの上で使えます');
+  assert.equal(blockReason(g, 15, 15), '開拓した土地の隣で使えます');
+});
+
+test('強化の値段は、渡した書き方で示す', () => {
+  const g = { ...blank(3, 0), activeTool: 'upgrade' };
+  put(g, 3, 3, 'city', 0, { level: 30 });
+  assert.equal(blockReason(g, 3, 3, n => `[${n}]`), `強化に資金 [${upgradeCost(g, 30)}] が要ります`);
+});
+
 test('まだ使えない時代の道具は選べない', () => {
   const g = blank(0);
   assert.equal(gameReducer(g, { type: 'selectTool', tool: 'aqueduct' }).activeTool, g.activeTool);

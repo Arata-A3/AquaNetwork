@@ -122,14 +122,18 @@ export function clickCell(game, x, y) {
   return { ...game, map, funds: game.funds - cost };
 }
 
-// 押しても何も起きないときの理由（起きるときは null。言うことがないときは ''）
-export function blockReason(game, x, y) {
+// 押しても何も起きないときの理由（起きるときは null。言うことがないときは ''）。format は数の書き方
+export function blockReason(game, x, y, format = n => n.toLocaleString()) {
   if (!inMap(x, y) || clickCell(game, x, y) !== game) return null;
   const cell = game.map[y][x];
   const tool = TOOLS.find(t => t.id === game.activeTool);
   const short = cost => game.funds < cost;
   if (tool?.id === 'move') return '';
-  if (tool?.id === 'explore') return short(toolCost(game, tool)) ? '資金が足りません' : '開拓した土地の隣で使えます';
+  if (tool?.id === 'explore') {
+    if (short(toolCost(game, tool))) return '資金が足りません';
+    const around = [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => game.map[y + dy]?.[x + dx])).filter(Boolean);
+    return around.every(c => c.discovered) ? '霧のマスの上で使えます' : '開拓した土地の隣で使えます';
+  }
   if (!cell.discovered) {
     if (!neighborsOf(game.map, x, y).some(n => n.discovered)) return '開拓した土地の隣だけ開拓できます';
     return short(DISCOVER_COST) ? '資金が足りません' : '';
@@ -138,7 +142,7 @@ export function blockReason(game, x, y) {
   if (tool.id === 'upgrade') {
     if (cell.facility !== 'city') return '都市を押すと強化できます';
     if (cell.level >= MAX_CITY_LEVEL) return 'これ以上は強化できません';
-    return `強化に資金 ${upgradeCost(game, cell.level).toLocaleString()} が要ります`;
+    return `強化に資金 ${format(upgradeCost(game, cell.level))} が要ります`;
   }
   if (short(toolCost(game, tool))) return '資金が足りません';
   if (isWater(cell)) return '水の上には置けません';

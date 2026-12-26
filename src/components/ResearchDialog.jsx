@@ -1,6 +1,7 @@
 // 研究と新天地の画面
 import { ERAS, NEWLAND_ERA, RESEARCH, RESEARCH_ERA, legacyMultiplier, researchCost } from '../game.js';
 import { Icon } from '../icons.jsx';
+import { short } from '../format.js';
 
 const eraLabel = id => ERAS.find(e => e.id === id).label;
 
@@ -38,7 +39,7 @@ export function ResearchDialog({ dialogRef, eraId, research, legacy, funds, gain
                   <button type="button" className="plain-btn" disabled={done || cost > funds} onClick={() => onResearch(r.id)}>
                     {done ? '最大' : (
                       <>
-                        <Icon name="coin" /> {cost.toLocaleString()}
+                        <Icon name="coin" /> {short(cost, 1e6)}
                       </>
                     )}
                   </button>

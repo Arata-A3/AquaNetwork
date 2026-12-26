@@ -238,7 +238,7 @@ function App() {
       dispatch({ type: 'click', x, y, group: performance.now() });
       return;
     }
-    const reason = blockReason(g, x, y);
+    const reason = blockReason(g, x, y, n => short(n, 1e6));
     if (reason) setNotice({ text: reason, warn: true });
   }, []);
 
