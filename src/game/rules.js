@@ -41,6 +41,34 @@ const LEGACY_BONUS = 0.1;
 export const legacyGain = game => (ERAS[game.eraIndex].id >= NEWLAND_ERA ? Math.floor(Math.sqrt(game.population / 10000)) : 0);
 export const legacyMultiplier = legacy => 1 + legacy * LEGACY_BONUS;
 
+// 土地の種類。新天地へ移るときに候補から選ぶ（最初は草原）
+// gain: 人口の増え方、elev: 標高 1 段ごとの増え方、evap: 蒸発、discover: 霧の開拓の費用、rock: 開拓したマスが岩山になる確率
+export const LANDS = [
+  { id: 'meadow', label: '草原', desc: '川と湖と森がほどよくある', rule: '決まりはふだんどおり' },
+  { id: 'island', label: '島', desc: '周りを水に囲まれ、置ける土地が狭い', rule: '霧の開拓が半額', discover: 0.5, rock: 0.1 },
+  { id: 'mountain', label: '山地', desc: '高低差が大きく、岩山が多い', rule: '高台の都市がさらに多く増える', elev: 0.8, rock: 0.3 },
+  { id: 'desert', label: '砂漠', desc: '川と湖が少なく、森がほとんどない', rule: '蒸発が 2 倍、人口の増え方 ×1.3', evap: 2, gain: 1.3, rock: 0.1 },
+  { id: 'marsh', label: '湿地', desc: '低地に湖と川と森が多い', rule: '人口の増え方 ×0.8', gain: 0.8, rock: 0.05 },
+];
+const LAND_DEFAULT = { gain: 1, elev: 0.5, evap: 1, discover: 1, rock: 0.15 };
+export const landOf = game => ({ ...LAND_DEFAULT, ...(LANDS.find(l => l.id === game.land) ?? LANDS[0]) });
+export const discoverCost = game => Math.round(DISCOVER_COST * landOf(game).discover);
+
+// 新天地の候補: 今の土地を除いた中から 3 つ。移った回数で決まる（画面を開き直しても変わらない）
+export function landChoices(game) {
+  const pool = LANDS.filter(l => l.id !== (game.land ?? 'meadow'));
+  let seed = ((game.runs ?? 0) + 1) * 2654435761 % 4294967296;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 3);
+}
+
 // 地形。川と湖は水が自然にわき、隣の低い施設へ流れる（施設は置けない）
 export const TERRAINS = ['grass', 'forest', 'river', 'lake'];
 export const WATER_REFILL = { river: 1, lake: 2 };

@@ -1,6 +1,6 @@
 // セーブ。localStorage（主）と IndexedDB（副）に同じものを書き、予備も残す。このゲーム専用のキーだけを使う
 import {
-  ERAS, FACILITIES, GOALS, GOALS_ADDED, GOALS_ADDED_AT, GROW_TICKS, MAP_SIZE, MAX_CITY_LEVEL, MAX_ELEVATION, RESEARCH, TERRAINS, TOOLS,
+  ERAS, FACILITIES, GOALS, GOALS_ADDED, GOALS_ADDED_AT, GROW_TICKS, LANDS, MAP_SIZE, MAX_CITY_LEVEL, MAX_ELEVATION, RESEARCH, TERRAINS, TOOLS,
   capacity, makeDefaultGame,
 } from './game.js';
 
@@ -66,9 +66,9 @@ async function idbGet(key) {
 }
 
 const toJson = game => {
-  const { population, funds, eraIndex, activeTool, map, goalIndex, research, legacy, runs } = game;
+  const { population, funds, eraIndex, activeTool, map, goalIndex, research, legacy, runs, land } = game;
   return JSON.stringify({
-    saveVersion: SAVE_VERSION, appVersion: APP_VERSION, population, funds, eraIndex, activeTool, map, goalIndex, research, legacy, runs,
+    saveVersion: SAVE_VERSION, appVersion: APP_VERSION, population, funds, eraIndex, activeTool, map, goalIndex, research, legacy, runs, land,
     savedAt: Date.now(),
   });
 };
@@ -151,6 +151,7 @@ function parseSave(raw) {
   for (const r of RESEARCH) game.research[r.id] = Math.min(r.max, Math.max(0, Math.floor(num(p.research?.[r.id], 0))));
   game.legacy = Math.max(0, Math.floor(num(p.legacy, 0)));
   game.runs = Math.max(0, Math.floor(num(p.runs, 0)));
+  game.land = LANDS.some(l => l.id === p.land) ? p.land : 'meadow'; // 土地の種類が無い前の版のセーブは草原
   return { game, appVersion: p.appVersion };
 }
 

@@ -1,5 +1,5 @@
 // ゲームの状態と計算（画面に頼らない純粋な関数）。中身は game/ に分けてある
-import { ERAS, RESEARCH, RESEARCH_ERA, TOOLS, copyMap, legacyGain, level, researchCost } from './game/rules.js';
+import { ERAS, RESEARCH, RESEARCH_ERA, TOOLS, copyMap, landChoices, legacyGain, level, researchCost } from './game/rules.js';
 import { makeDefaultGame } from './game/mapgen.js';
 import { clickCell } from './game/build.js';
 import { advance, tick } from './game/sim.js';
@@ -62,10 +62,11 @@ function baseReducer(game, action) {
       return { ...game, funds: game.funds - cost, research: { ...game.research, [r.id]: lv + 1 } };
     }
     case 'newland': {
-      // 地図を作り直し、知恵だけ持っていく
+      // 選んだ土地で地図を作り直し、知恵だけ持っていく
       const gain = legacyGain(game);
-      if (gain <= 0) return game;
-      return { ...makeDefaultGame(action.rand), legacy: (game.legacy ?? 0) + gain, runs: (game.runs ?? 0) + 1 };
+      const land = landChoices(game).find(l => l.id === action.land);
+      if (gain <= 0 || !land) return game;
+      return { ...makeDefaultGame(action.rand, land.id), legacy: (game.legacy ?? 0) + gain, runs: (game.runs ?? 0) + 1 };
     }
     case 'evolve': {
       const next = ERAS[game.eraIndex + 1];

@@ -1,7 +1,7 @@
 // 水の流れと人口・資金の増え方
 import {
   ERAS, FUNDS_PER_GAIN, GROW_TICKS, LEVEL_MULTIPLIER, LIFTS, MAP_SIZE, RAIN_RADIUS, RAIN_TARGETS, RECEIVERS, SENDERS, TICK_MS, WATER_REFILL,
-  capacity, copyMap, flowHeight, inMap, isWater, legacyMultiplier, level, neighborsOf, nextToForest,
+  capacity, copyMap, flowHeight, inMap, isWater, landOf, legacyMultiplier, level, neighborsOf, nextToForest,
 } from './rules.js';
 
 // 別のタブにいた間に進める上限（12 時間分）
@@ -28,10 +28,11 @@ export function popPerSec(game) {
 
 export const fundsPerSec = game => popPerSec(game) * fundsRate(game);
 
-// 水の届いた都市 1 つが 1 回の流れで増やす人口。高台ほど多く、大都市・森の隣・強化でさらに増える
+// 水の届いた都市 1 つが 1 回の流れで増やす人口。高台ほど多く、大都市・森の隣・強化・土地の種類で変わる
 export function cityGain(game, c, map = game.map) {
   const big = c.big ? BIG_CITY_MULTIPLIER + 0.5 * level(game, 'metro') : 1;
-  return (1 + c.elevation * 0.5) * big * (nextToForest(map, c) ? FOREST_BONUS : 1) * LEVEL_MULTIPLIER ** c.level *
+  const land = landOf(game);
+  return (1 + c.elevation * land.elev) * land.gain * big * (nextToForest(map, c) ? FOREST_BONUS : 1) * LEVEL_MULTIPLIER ** c.level *
     legacyMultiplier(game.legacy ?? 0);
 }
 
@@ -90,7 +91,7 @@ export function tick(game) {
     }
   }
 
-  const evaporation = 0.1 - 0.02 * level(game, 'cover');
+  const evaporation = (0.1 - 0.02 * level(game, 'cover')) * landOf(game).evap;
   // 送水塔: 流れたあとの水を、すべての送水塔で分け合う
   const hubs = map.flat().filter(c => c.discovered && c.facility === 'hub');
   if (hubs.length > 1) {

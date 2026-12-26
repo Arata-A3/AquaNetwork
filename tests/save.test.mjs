@@ -129,6 +129,14 @@ test('強化・研究・知恵を保存し、前の版の目標の番号を直�
   assert.equal(importCode(early).goalIndex, 3);
 });
 
+test('土地の種類を保存し、無い・知らない値は草原にする', () => {
+  const g = makeDefaultGame(Math.random, 'marsh');
+  assert.equal(importCode(exportCode(g)).land, 'marsh');
+  const map = makeDefaultGame().map;
+  assert.equal(importCode(JSON.stringify({ saveVersion: 5, population: 1, funds: 1, map })).land, 'meadow');
+  assert.equal(importCode(JSON.stringify({ saveVersion: 5, population: 1, funds: 1, map, land: 'moon' })).land, 'meadow');
+});
+
 test('やり直しで主・予備・壊れた分を全部消す', async () => {
   saveGame(makeDefaultGame());
   store.set(SAVE_KEY + '_corrupted', 'x');

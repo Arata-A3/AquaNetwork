@@ -867,6 +867,36 @@
   font-variant-numeric: tabular-nums;
 }
 
+.land-now {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+}
+
+.land-now small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  margin-left: 6px;
+}
+
+.land-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.land-btn {
+  width: 100%;
+  text-align: left;
+}
+
+.land-btn .land-rule {
+  color: var(--accent);
+  font-weight: 700;
+}
+
 .research-locked {
   margin: 12px 0 0;
   color: var(--muted);

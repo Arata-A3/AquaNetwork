@@ -186,6 +186,74 @@
   }
 }
 
+/* 土地の種類ごとの地面の色（.app の data-land） */
+[data-land='desert'] {
+  --g0: #e6cf98;
+  --g1: #dfc489;
+  --g2: #d6b97a;
+  --g3: #cdae6c;
+  --g4: #ead7a8;
+}
+[data-land='marsh'] {
+  --g0: #8fbf86;
+  --g1: #86b57c;
+  --g2: #7dab73;
+  --g3: #74a16a;
+  --g4: #a9c98e;
+}
+[data-land='mountain'] {
+  --g0: #a9d18a;
+  --g1: #9dc97b;
+  --g2: #9db57a;
+  --g3: #a7ab86;
+  --g4: #c9c7ba;
+}
+:root[data-theme='dark'] [data-land='desert'] {
+  --g0: #5e4f30;
+  --g1: #675735;
+  --g2: #705f3a;
+  --g3: #79673f;
+  --g4: #85744c;
+}
+:root[data-theme='dark'] [data-land='marsh'] {
+  --g0: #284d3c;
+  --g1: #2d5542;
+  --g2: #325d48;
+  --g3: #37654e;
+  --g4: #46704f;
+}
+:root[data-theme='dark'] [data-land='mountain'] {
+  --g0: #2f5a3a;
+  --g1: #35643f;
+  --g2: #45604a;
+  --g3: #535d52;
+  --g4: #6c6f68;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) [data-land='desert'] {
+    --g0: #5e4f30;
+    --g1: #675735;
+    --g2: #705f3a;
+    --g3: #79673f;
+    --g4: #85744c;
+  }
+  :root:not([data-theme='light']) [data-land='marsh'] {
+    --g0: #284d3c;
+    --g1: #2d5542;
+    --g2: #325d48;
+    --g3: #37654e;
+    --g4: #46704f;
+  }
+  :root:not([data-theme='light']) [data-land='mountain'] {
+    --g0: #2f5a3a;
+    --g1: #35643f;
+    --g2: #45604a;
+    --g3: #535d52;
+    --g4: #6c6f68;
+  }
+}
+
+
 * {
   box-sizing: border-box;
 }

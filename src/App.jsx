@@ -9,8 +9,8 @@ import { Toast } from './components/Toast.jsx';
 import { Toolbar } from './components/Toolbar.jsx';
 import { Icon } from './icons.jsx';
 import {
-  DISCOVER_COST, ERAS, GOALS, MAX_CITY_LEVEL, RESEARCH_ERA, TICK_MS, TOOLS,
-  blockReason, canClick, cityGain, fundsPerSec, gameReducer, goalHint, legacyGain, legacyMultiplier, popPerSec,
+  ERAS, GOALS, MAX_CITY_LEVEL, RESEARCH_ERA, TICK_MS, TOOLS,
+  blockReason, canClick, cityGain, discoverCost, fundsPerSec, gameReducer, goalHint, landChoices, landOf, legacyGain, legacyMultiplier, popPerSec,
   toolCost, upgradeCost, visibleTools,
 } from './game.js';
 import { loadBackupFromDb, loadGame, requestPersist, saveGame } from './save.js';
@@ -203,13 +203,15 @@ function App() {
     return levels.length ? upgradeCost(game, Math.min(...levels)) : null;
   }, [game]);
 
-  const moveToNewLand = () => {
+  const land = landOf(game);
+  const lands = landChoices(game);
+  const moveToNewLand = to => {
     if (gain <= 0) return;
-    if (!window.confirm(`新天地へ移りますか？ 地図・人口・資金・時代・研究は最初からになり、知恵 +${gain} を持っていきます`)) return;
+    if (!window.confirm(`${to.label}へ移りますか？ 地図・人口・資金・時代・研究は最初からになり、知恵 +${gain} を持っていきます`)) return;
     const before = gameRef.current;
-    dispatch({ type: 'newland' });
+    dispatch({ type: 'newland', land: to.id });
     researchRef.current?.close();
-    setNotice({ icon: 'newland', title: '新天地へ', text: `知恵 ${before.legacy + gain}・人口の増え方 ×${legacyMultiplier(before.legacy + gain).toFixed(1)}` });
+    setNotice({ icon: 'newland', title: `新天地の${to.label}へ`, text: `知恵 ${before.legacy + gain}・人口の増え方 ×${legacyMultiplier(before.legacy + gain).toFixed(1)}` });
   };
 
   const evolve = () => {
@@ -243,7 +245,7 @@ function App() {
   }, []);
 
   return (
-    <div className="app" ref={appRef}>
+    <div className="app" ref={appRef} data-land={land.id}>
       <GridMap
         map={game.map}
         activeTool={game.activeTool}
@@ -342,7 +344,7 @@ function App() {
             )
           ) : (
             <span className="hint-chip">
-              霧の開拓 <Icon name="coin" /> {DISCOVER_COST}
+              霧の開拓 <Icon name="coin" /> {discoverCost(game)}
             </span>
           )}
         </div>
@@ -367,6 +369,8 @@ function App() {
         legacy={game.legacy}
         funds={funds}
         gain={gain}
+        land={land}
+        lands={lands}
         onResearch={id => dispatch({ type: 'research', id })}
         onNewland={moveToNewLand}
       />

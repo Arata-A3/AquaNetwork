@@ -5,7 +5,7 @@ import { short } from '../format.js';
 
 const eraLabel = id => ERAS.find(e => e.id === id).label;
 
-export function ResearchDialog({ dialogRef, eraId, research, legacy, funds, gain, onResearch, onNewland }) {
+export function ResearchDialog({ dialogRef, eraId, research, legacy, funds, gain, land, lands, onResearch, onNewland }) {
   return (
     <dialog
       ref={dialogRef}
@@ -55,10 +55,26 @@ export function ResearchDialog({ dialogRef, eraId, research, legacy, funds, gain
         <h3>
           新天地 <span className="research-lv">知恵 {legacy}・人口 ×{legacyMultiplier(legacy).toFixed(1)}</span>
         </h3>
-        <button type="button" className="plain-btn newland-btn" disabled={gain <= 0} onClick={onNewland}>
-          <Icon name="newland" />
-          {eraId >= NEWLAND_ERA ? `知恵 +${gain} で新天地へ移る` : `${eraLabel(NEWLAND_ERA)}から`}
-        </button>
+        <p className="land-now">
+          今の土地 <b>{land.label}</b> <small>{land.rule}</small>
+        </p>
+        <p className="research-locked">
+          {eraId >= NEWLAND_ERA ? `選ぶと、知恵 +${gain} を持って移ります` : `${eraLabel(NEWLAND_ERA)}から移れます`}
+        </p>
+        <ul className="land-list">
+          {lands.map(l => (
+            <li key={l.id}>
+              <button type="button" className="plain-btn land-btn" disabled={gain <= 0} onClick={() => onNewland(l)}>
+                <Icon name="newland" />
+                <span className="research-name">
+                  <b>{l.label}</b>
+                  <small>{l.desc}</small>
+                  <small className="land-rule">{l.rule}</small>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
       </section>
     </dialog>
   );

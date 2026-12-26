@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FUNDS_PER_GAIN, GOALS, cityGain as gainOfCity, GROW_TICKS, MAP_SIZE, MAX_CITY_LEVEL, RESEARCH, TICK_MS, advance, blockReason, canClick, gameReducer, goalHint,
-  legacyGain, makeDefaultGame, researchCost, toolCost, TOOLS, upgradeCost,
+  LANDS, landChoices, legacyGain, makeDefaultGame, researchCost, toolCost, TOOLS, upgradeCost,
 } from '../src/game.js';
 
 // 全部開拓済み・標高 0・何も置いていない地図から始める（eraIndex: 0 = 第一紀）
@@ -357,7 +357,9 @@ test('新天地へ移ると最初からになり、知恵で人口の増え方�
   assert.equal(legacyGain({ ...blank(2), population: 1e6 }), 0); // 第四紀より前はもらえない
   const g = { ...blank(3, 5e6), population: 1e6, research: { ...blank(3).research, trade: 3 } };
   assert.equal(legacyGain(g), 10);
-  const n = gameReducer(g, { type: 'newland' });
+  const land = landChoices(g)[0].id;
+  const n = gameReducer(g, { type: 'newland', land });
+  assert.equal(n.land, land);
   assert.equal(n.legacy, 10);
   assert.equal(n.runs, 1);
   assert.equal(n.population, 0);
@@ -369,7 +371,58 @@ test('新天地へ移ると最初からになり、知恵で人口の増え方�
   assert.ok(Math.abs(cityGain({ ...blank(0, 0), legacy: 10 }) - base * 2) < 1e-9);
   // もらえる知恵が無ければ移れない
   const early = blank(1);
-  assert.equal(gameReducer(early, { type: 'newland' }), early);
+  assert.equal(gameReducer(early, { type: 'newland', land }), early);
+  // 候補にない土地へは移れない
+  assert.equal(gameReducer(g, { type: 'newland', land: 'meadow' }), g);
+});
+
+test('新天地の候補は今の土地を除いた 3 つで、開き直しても変わらない', () => {
+  const g = { ...blank(3), runs: 2, land: 'desert' };
+  const a = landChoices(g).map(l => l.id);
+  assert.equal(a.length, 3);
+  assert.ok(!a.includes('desert'));
+  assert.deepEqual(landChoices({ ...g }).map(l => l.id), a);
+  // 移った回数が変わると候補も変わる（いくつかの回数のうち、どこかで違う）
+  assert.ok([3, 4, 5, 6].some(runs => landChoices({ ...g, runs }).map(l => l.id).join() !== a.join()));
+});
+
+test('どの土地の地図にも、最初の水源・川・そばの森があり、最初の開拓地は水でない', () => {
+  for (const { id } of LANDS) {
+    for (let i = 0; i < 20; i++) {
+      const g = makeDefaultGame(Math.random, id);
+      const cells = g.map.flat();
+      const start = cells.filter(c => c.discovered);
+      assert.equal(g.map[10][10].facility, 'source', id);
+      assert.ok(start.some(c => c.terrain === 'river'), id);
+      assert.ok(start.some(c => c.terrain === 'forest'), id);
+      assert.ok(start.filter(c => c.terrain === 'grass').length >= 16, id);
+      if (id === 'island') assert.ok(cells.filter(c => c.terrain === 'lake').length > 100);
+      if (id === 'desert') assert.equal(cells.filter(c => c.terrain === 'lake').length, 0);
+      if (id === 'marsh') assert.ok(cells.filter(c => c.terrain === 'lake').length >= 10);
+    }
+  }
+});
+
+test('土地の種類で、人口の増え方・蒸発・開拓の費用・高台の増え方が変わる', () => {
+  const at = land => ({ ...blank(0, 1000), land });
+  const c = { elevation: 2, big: false, level: 0, x: 0, y: 0 };
+  const base = gainOfCity(at('meadow'), c);
+  assert.ok(Math.abs(gainOfCity(at('desert'), c) - base * 1.3) < 1e-9);
+  assert.ok(Math.abs(gainOfCity(at('marsh'), c) - base * 0.8) < 1e-9);
+  assert.ok(gainOfCity(at('mountain'), c) > base);
+  // 霧の開拓は島だと半額
+  for (const [land, cost] of [['meadow', 30], ['island', 15]]) {
+    const g = at(land);
+    g.map[0][1].discovered = false;
+    assert.equal(gameReducer(g, { type: 'click', x: 1, y: 0 }).funds, 1000 - cost);
+  }
+  // 砂漠は蒸発が多い
+  const dry = land => {
+    const g = at(land);
+    put(g, 3, 3, 'channel', 0, { waterLevel: 5 });
+    return gameReducer(g, { type: 'tick' }).map[3][3].waterLevel;
+  };
+  assert.ok(dry('desert') < dry('meadow'));
 });
 
 test('水源は 2 つ目から置くたびに値上がりする', () => {

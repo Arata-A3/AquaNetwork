@@ -1,15 +1,13 @@
 // マスを押したとき（開拓・建てる・撤去・強化）
 import {
-  DISCOVER_COST, MAX_CITY_LEVEL, MAX_ELEVATION, PLACEABLE, TOOLS,
-  copyMap, flowHeight, inMap, isWater, neighborsOf, toolCost, upgradeCost,
+  MAX_CITY_LEVEL, MAX_ELEVATION, PLACEABLE, TOOLS,
+  copyMap, discoverCost, flowHeight, inMap, isWater, landOf, neighborsOf, toolCost, upgradeCost,
 } from './rules.js';
 
-const ROCK_CHANCE = 0.15; // 開拓したマスが岩山になる確率
-
-// 開拓したマス: 草地はときどき岩山（障害物）になる
-function discover(cell) {
+// 開拓したマス: 草地はときどき岩山（障害物）になる。確率は土地の種類で変わる
+function discover(game, cell) {
   cell.discovered = true;
-  if (cell.terrain === 'grass' && Math.random() < ROCK_CHANCE) {
+  if (cell.terrain === 'grass' && Math.random() < landOf(game).rock) {
     cell.facility = 'rock';
     cell.elevation = MAX_ELEVATION; // 岩は常に高い
   }
@@ -27,7 +25,7 @@ function exploreArea(game, x, y, cost) {
   const touches = area.some(c => c.discovered || neighborsOf(game.map, c.x, c.y).some(n => n.discovered));
   if (hidden.length === 0 || !touches) return game;
   const map = copyMap(game.map);
-  for (const c of hidden) discover(map[c.y][c.x]);
+  for (const c of hidden) discover(game, map[c.y][c.x]);
   return { ...game, map, funds: game.funds - cost };
 }
 
@@ -55,10 +53,11 @@ export function clickCell(game, x, y) {
   // 未開拓の場合: 隣が開拓済みなら開拓できる
   if (!cell.discovered) {
     const adjacent = neighborsOf(prevMap, x, y).some(n => n.discovered);
-    if (!adjacent || game.funds < DISCOVER_COST) return game;
+    const cost = discoverCost(game);
+    if (!adjacent || game.funds < cost) return game;
     const map = copyMap(prevMap);
-    discover(map[y][x]);
-    return { ...game, map, funds: game.funds - DISCOVER_COST };
+    discover(game, map[y][x]);
+    return { ...game, map, funds: game.funds - cost };
   }
 
   if (!tool) return game;
@@ -136,7 +135,7 @@ export function blockReason(game, x, y, format = n => n.toLocaleString()) {
   }
   if (!cell.discovered) {
     if (!neighborsOf(game.map, x, y).some(n => n.discovered)) return '開拓した土地の隣だけ開拓できます';
-    return short(DISCOVER_COST) ? '資金が足りません' : '';
+    return short(discoverCost(game)) ? '資金が足りません' : '';
   }
   if (!tool || tool.id === 'move') return '';
   if (tool.id === 'upgrade') {
