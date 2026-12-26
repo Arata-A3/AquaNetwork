@@ -4,6 +4,7 @@ import { CoinFly, EraSplash } from './components/Celebrate.jsx';
 import { EraRing } from './components/EraRing.jsx';
 import { GridMap } from './components/GridMap';
 import { ResearchDialog } from './components/ResearchDialog.jsx';
+import { StatsDialog } from './components/StatsDialog.jsx';
 import { SettingsDialog } from './components/SettingsDialog.jsx';
 import { Toast } from './components/Toast.jsx';
 import { Toolbar } from './components/Toolbar.jsx';
@@ -193,6 +194,15 @@ function App() {
 
   // 目標を押したとき、光っているマスへ地図を寄せる
   const [focusReq, setFocusReq] = useState(null);
+  const focusCells = useCallback(cells => setFocusReq({ cells, seq: performance.now() }), []);
+
+  // 統計の画面（開いている間だけ中身を作る）
+  const statsRef = useRef(null);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const openStats = () => {
+    setStatsOpen(true);
+    statsRef.current?.showModal();
+  };
 
   const currentEra = ERAS[game.eraIndex];
   const nextEra = ERAS[game.eraIndex + 1];
@@ -282,17 +292,17 @@ function App() {
       <header className="hud-top">
         <EraRing eraIndex={game.eraIndex} progress={progress} ready={canEvolve} onEvolve={evolve} />
         <div className="hud-cards">
-          <div className="card pop-card glass">
+          <button type="button" className="card pop-card glass" aria-label="統計を開く" onClick={openStats}>
             <Icon name="people" />
             <span className="pop-num">{short(population, 1e7)}</span>
             <span className="pop-unit">人</span>
             <span className="pop-rate">+{rateText(popPerSec(game))} 人/秒</span>
-          </div>
-          <div className="card pop-card funds-card glass">
+          </button>
+          <button type="button" className="card pop-card funds-card glass" aria-label="統計を開く" onClick={openStats}>
             <Icon name="coin" />
             <span className="pop-num">{short(funds)}</span>
             <span className="pop-rate">+{rateText(fundsPerSec(game))} /秒</span>
-          </div>
+          </button>
           <div className="card era-card glass">
             <span className="era-name">
               <b>{currentEra.label}</b> <span className="era-title">{currentEra.name}</span>
@@ -315,7 +325,7 @@ function App() {
                 if (hint.tool) selectTool(hint.tool);
                 else if (goal.era) evolve();
                 else if (goal.research) researchRef.current?.showModal();
-                if (hint.cells.length) setFocusReq({ cells: hint.cells, seq: performance.now() });
+                if (hint.cells.length) focusCells(hint.cells);
               }}
             >
               <Icon name="goal" />
@@ -345,6 +355,9 @@ function App() {
         <div className="hud-right">
           <button type="button" className="icon-btn glass" aria-label="設定" onClick={() => settingsRef.current?.showModal()}>
             <Icon name="settings" />
+          </button>
+          <button type="button" className="icon-btn glass" aria-label="統計" onClick={openStats}>
+            <Icon name="stats" />
           </button>
           {showResearch && (
             <button
@@ -396,6 +409,8 @@ function App() {
       <Toast notice={notice} onDone={clearNotice} />
       <EraSplash era={eraFx} />
       <CoinFly req={coinReq} />
+
+      <StatsDialog dialogRef={statsRef} open={statsOpen} onClose={() => setStatsOpen(false)} game={game} onFocus={focusCells} />
 
       <ResearchDialog
         dialogRef={researchRef}

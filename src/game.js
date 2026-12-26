@@ -10,6 +10,7 @@ export * from './game/build.js';
 export * from './game/sim.js';
 export * from './game/goals.js';
 export * from './game/events.js';
+export * from './game/stats.js';
 
 const UNDO_LIMIT = 30; // 戻せる操作の数
 

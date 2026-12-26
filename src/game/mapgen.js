@@ -1,6 +1,7 @@
 // 新しい地図とゲームの初期状態を作る
 import { MAP_SIZE, MAX_ELEVATION, RESEARCH, makeCell, neighborsOf } from './rules.js';
 import { FIRST_EVENT_IN } from './events.js';
+import { emptyHistory } from './stats.js';
 
 const START = 10; // 最初の水源の位置（x, y とも）
 const inStartArea = (x, y) => x >= 8 && x <= 13 && y >= 8 && y <= 13;
@@ -108,7 +109,7 @@ function generateInitialMap(rand = Math.random, land = 'meadow') {
 }
 
 export function makeDefaultGame(rand = Math.random, land = 'meadow') {
-  return {
+  const game = {
     land, // 土地の種類
     population: 0, // 水の届いた都市の住人（減らない。時代と目標に使う）
     funds: 150, // 建てるのに使う。増えた人口に応じて入る
@@ -128,4 +129,5 @@ export function makeDefaultGame(rand = Math.random, land = 'meadow') {
     gainLog: [], // 直近の流れごとの人口の増え方（保存しない）
     undo: [], // 戻せる操作（保存しない）
   };
+  return { ...game, history: emptyHistory(game) }; // 人口と資金の移り変わり
 }

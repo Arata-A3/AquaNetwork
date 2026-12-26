@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FUNDS_PER_GAIN, GOALS as BASE_GOALS, goalsOf, cityGain as gainOfCity, GROW_TICKS, MAP_SIZE, MAX_CITY_LEVEL, RESEARCH, TICK_MS, advance, blockReason, canClick, gameReducer, goalHint,
-  EVENTS, LANDS, landChoices, legacyGain, makeDefaultGame, stepEvent, tick, researchCost, toolCost, TOOLS, upgradeCost,
+  EVENTS, HISTORY_MAX, LANDS, historySeries, recordHistory, timeText, landChoices, legacyGain, makeDefaultGame, stepEvent, tick, researchCost, toolCost, TOOLS, upgradeCost,
 } from '../src/game.js';
 
 // 草原の目標の並び（土地の目標が入っている）
@@ -572,4 +572,34 @@ test('出来事の効き目: 干ばつは蒸発、豊作と寒波は人口、大
     }
   }
   assert.fail('旅の商人が起きない');
+});
+
+test('人口と資金の移り変わりを記録し、多くなったら間引く', () => {
+  let g = { ...makeDefaultGame(), population: 0, funds: 0 };
+  g = { ...g, history: { every: 20, since: 0, t: 0, pts: [[0, 0]] } };
+  for (let i = 0; i < 40; i++) g = recordHistory({ ...g, population: i + 1 });
+  assert.equal(g.history.pts.length, 3);
+  assert.deepEqual(g.history.pts.map(p => p[0]), [0, 20, 40]);
+  assert.equal(g.history.t, 40);
+  // 上限を超えたら 1 つおきにして間隔を倍にする
+  for (let i = 0; i < 20 * HISTORY_MAX; i++) g = recordHistory(g);
+  assert.ok(g.history.pts.length <= HISTORY_MAX);
+  assert.equal(g.history.every, 40);
+  // 点の時刻は最後が今に近く、等間隔
+  const s = historySeries(g.history, [1, 1]);
+  assert.equal(s[0].t, 0);
+  assert.equal(s[1].t - s[0].t, 40);
+  assert.equal(s.at(-1).t, g.history.t);
+  // 一度に進めた分も時間に入る
+  const h = recordHistory(g, 5000).history;
+  assert.equal(h.t, g.history.t + 5000);
+  assert.equal(h.since, 0);
+});
+
+test('流れるたびと、まとめて進めたときに記録が増える', () => {
+  const g = advance(makeDefaultGame(), 3000);
+  assert.equal(g.history.t, 3000);
+  assert.ok(g.history.pts.length >= 2);
+  assert.equal(timeText(200), '1 分');
+  assert.equal(timeText(24000), '2.0 時間');
 });

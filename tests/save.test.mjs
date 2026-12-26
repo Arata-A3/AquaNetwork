@@ -173,3 +173,14 @@ test('続いている出来事と次の出来事までの回数を保存し、�
   assert.equal(b.event, null);
   assert.equal(b.eventIn, 1);
 });
+
+test('人口と資金の移り変わりを保存し、おかしな点は捨てる', () => {
+  const g = makeDefaultGame();
+  g.history = { every: 40, since: 3, t: 1000, pts: [[0, 0], [5, 10], [20, 30]] };
+  assert.deepEqual(importCode(exportCode(g)).history, g.history);
+  const bad = JSON.stringify({ saveVersion: 6, population: 7, funds: 8, map: makeDefaultGame().map, history: { every: 20, pts: [[1, 'x'], [-1, 2], [3, 4]] } });
+  assert.deepEqual(importCode(bad).history.pts, [[3, 4]]);
+  // 記録の無い前の版のセーブは今の値から始める
+  const old = JSON.stringify({ saveVersion: 6, population: 7, funds: 8, map: makeDefaultGame().map });
+  assert.deepEqual(importCode(old).history, { every: 20, since: 0, t: 0, pts: [[7, 8]] });
+});

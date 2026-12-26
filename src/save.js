@@ -1,7 +1,7 @@
 // セーブ。localStorage（主）と IndexedDB（副）に同じものを書き、予備も残す。このゲーム専用のキーだけを使う
 import {
-  ERAS, EVENTS, FACILITIES, FIRST_EVENT_IN, GOALS_ADDED, GOALS_ADDED_AT, GROW_TICKS, LANDS, MAP_SIZE, MAX_CITY_LEVEL, MAX_ELEVATION, RESEARCH, TERRAINS, TOOLS,
-  capacity, goalsOf, landGoalIndex, makeDefaultGame,
+  ERAS, EVENTS, FACILITIES, FIRST_EVENT_IN, GOALS_ADDED, GOALS_ADDED_AT, GROW_TICKS, HISTORY_MAX, LANDS, MAP_SIZE, MAX_CITY_LEVEL, MAX_ELEVATION, RESEARCH, TERRAINS, TOOLS,
+  capacity, emptyHistory, goalsOf, landGoalIndex, makeDefaultGame,
 } from './game.js';
 
 export const SAVE_KEY = 'aquanetwork_save';
@@ -66,10 +66,10 @@ async function idbGet(key) {
 }
 
 const toJson = game => {
-  const { population, funds, eraIndex, activeTool, map, goalIndex, research, legacy, runs, land, event, eventIn, seed } = game;
+  const { population, funds, eraIndex, activeTool, map, goalIndex, research, legacy, runs, land, event, eventIn, seed, history } = game;
   return JSON.stringify({
     saveVersion: SAVE_VERSION, appVersion: APP_VERSION, population, funds, eraIndex, activeTool, map, goalIndex, research, legacy, runs, land,
-    event, eventIn, seed,
+    event, eventIn, seed, history,
     savedAt: Date.now(),
   });
 };
@@ -161,6 +161,12 @@ function parseSave(raw) {
   game.event = ev ? { id: ev.id, left: Math.min(ev.ticks, Math.max(1, Math.floor(num(p.event.left, 1)))) } : null;
   game.eventIn = Math.min(FIRST_EVENT_IN * 2, Math.max(1, Math.floor(num(p.eventIn, FIRST_EVENT_IN))));
   if (Number.isInteger(p.seed) && p.seed >= 0) game.seed = p.seed >>> 0;
+  // 人口と資金の移り変わり（無い前の版のセーブは今の値から始める）
+  const h = p.history;
+  const pts = Array.isArray(h?.pts) ? h.pts.filter(q => Array.isArray(q) && q.length === 2 && q.every(v => Number.isFinite(v) && v >= 0)).slice(-HISTORY_MAX) : [];
+  game.history = pts.length
+    ? { every: Math.max(1, Math.floor(num(h.every, 20))), since: Math.max(0, Math.floor(num(h.since, 0))), t: Math.max(0, Math.floor(num(h.t, 0))), pts }
+    : emptyHistory(game);
   return { game, appVersion: p.appVersion };
 }
 

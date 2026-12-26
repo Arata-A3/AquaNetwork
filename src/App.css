@@ -68,6 +68,17 @@
   color: var(--muted);
 }
 
+/* 人口・資金の札は押すと統計を開く */
+button.pop-card {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.pop-card:hover {
+  background: var(--panel-hover);
+}
+
 .funds-card .pop-num {
   font-size: 1.15rem;
 }
@@ -810,6 +821,16 @@
 
 /* スマホ横向き（高さが低い）: 上の札を横に並べ、説明を隠す */
 @media (max-height: 520px) and (orientation: landscape) {
+  /* 右上のボタンを横に並べ、右下の地図のボタンと重ならないようにする */
+  .hud-right {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .hud-right .version {
+    align-self: center;
+  }
+
   .hud-cards {
     flex-direction: row;
     flex-wrap: wrap;
@@ -1002,4 +1023,178 @@
 
 @media (prefers-reduced-motion: reduce) {
   [data-event='rain'] .weather { animation: none; }
+}
+
+/* 統計 */
+.stats {
+  width: min(94vw, 420px);
+}
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 8px 0 0;
+}
+
+.stat-tiles div {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--panel-hover);
+  min-width: 0;
+}
+
+.stat-tiles dt {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.stat-tiles dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart {
+  margin: 14px 0 0;
+}
+
+.chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+.chart-now {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.chart-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.chart-axis {
+  fill: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-cross {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.chart-dot {
+  fill: var(--accent);
+  stroke: var(--panel-solid);
+  stroke-width: 2;
+}
+
+.city-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.city-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 4.4em minmax(0, 1fr) 48px auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.city-row:hover {
+  background: var(--panel-hover);
+}
+
+.city-state {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 700;
+  color: var(--good);
+}
+
+.city-row.dry .city-state {
+  color: var(--danger);
+}
+
+.city-state .icon {
+  width: 1em;
+  height: 1em;
+}
+
+.city-name {
+  font-weight: 700;
+  min-width: 0;
+}
+
+.city-name small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.city-water {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.city-water span {
+  display: block;
+  height: 100%;
+  background: var(--water);
+}
+
+.city-gain {
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.city-more {
+  margin: 6px 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
 }

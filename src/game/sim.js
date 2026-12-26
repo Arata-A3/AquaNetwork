@@ -4,6 +4,7 @@ import {
   capacity, copyMap, flowHeight, inMap, isWater, landOf, legacyMultiplier, level, neighborsOf, nextToForest,
 } from './rules.js';
 import { eventEvap, eventGain, eventRain, stepEvent } from './events.js';
+import { recordHistory } from './stats.js';
 
 // 別のタブにいた間に進める上限（12 時間分）
 export const MAX_CATCHUP_TICKS = Math.round((12 * 60 * 60 * 1000) / TICK_MS);
@@ -134,7 +135,7 @@ export function tick(game) {
   const gainLog = [...game.gainLog, gained].slice(-RATE_WINDOW);
   const income = gained * fundsRate(game);
   const next = { ...game, map, population: game.population + gained, funds: game.funds + income, gainLog };
-  return stepEvent(next, fundsPerSec(next));
+  return recordHistory(stepEvent(next, fundsPerSec(next)));
 }
 
 // n 回分進める。多いときは SIM_LIMIT 回だけ計算し、残りは直近の増え方の平均で足す
@@ -155,6 +156,7 @@ export function advance(game, n) {
     const r = total - sim;
     // 続いていた出来事はそこで終わり、次の出来事までの回数だけ減らす
     g = { ...g, population: g.population + avg * r, funds: g.funds + avg * r * fundsRate(g), event: null, eventIn: Math.max(1, (g.eventIn ?? 1) - r) };
+    g = recordHistory(g, r);
   }
   return g;
 }
